@@ -24,6 +24,8 @@ The [standalone extension](STANDALONE.md) runs without a local server. Scans are
 
 ## Google Photos (optional, experimental)
 
+The maintainer has verified that Google Photos works with a live account using the Python server and bundled Chrome extension. The integration remains experimental because it relies on undocumented Google Photos behavior.
+
 ```sh
 python3 -m venv code/.venv
 code/.venv/bin/python -m pip install -r code/requirements-picker.txt
