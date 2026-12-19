@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cull photos · ShutterWinn</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="cull.css">
+<script src="cull.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <a href="/review/">ShutterWinn</a>
+  <h1>Cull photos</h1>
+  <button id="new" type="button">New batch</button>
+</header>
+<main>
+  <section class="import" id="setup" aria-labelledby="import-title">
+    <h2 id="import-title">Choose photos to review</h2>
+    <form id="start">
+      <fieldset>
+        <legend>Source</legend>
+        <label><input type="radio" name="source" value="local" checked> Local folder</label>
+        <label><input type="radio" name="source" value="google"> Google Photos</label>
+      </fieldset>
+      <div id="folder-fields">
+        <label for="folder">Folder path</label>
+        <div class="line"><input id="folder" placeholder="/Users/…/Photos"><button id="choose" type="button">Choose folder</button></div>
+        <label for="files">Specific files inside the folder</label>
+        <textarea id="files" rows="2" placeholder="Optional, one relative path per line"></textarea>
+        <label><input id="recursive" type="checkbox" checked> Include subfolders</label>
+      </div>
+      <p id="picker-fields" hidden>Select photos in Google Photos. The browser extension imports full-size images and lets you move discards to Trash after review.</p>
+      <fieldset>
+        <legend>Review mode</legend>
+        <label><input type="radio" name="mode" value="discover" checked> Find related photos</label>
+        <label><input type="radio" name="mode" value="rank"> Sort these photos by quality</label>
+      </fieldset>
+      <button class="primary" id="start-submit" type="submit">Analyze photos</button>
+    </form>
+    <label for="history">Saved batches</label>
+    <select id="history"><option value="">Open a saved batch</option></select>
+  </section>
+  <section id="progress" class="import" hidden aria-label="Batch progress">
+    <p id="stage" role="status"></p>
+    <progress id="meter"></progress>
+    <button id="cancel" type="button">Cancel</button>
+    <button id="resume" type="button" hidden>Resume</button>
+    <ul id="issues"></ul>
+  </section>
+  <div id="review" hidden>
+    <aside aria-label="Review queue">
+      <h2>Review queue</h2>
+      <p id="summary"></p>
+      <label for="filter">Show</label>
+      <select id="filter"><option value="">All groups</option></select>
+      <ol id="queue"></ol>
+      <details id="skipped"><summary>Skipped files</summary><ul></ul></details>
+    </aside>
+    <section class="workspace" aria-label="Photo comparison">
+      <header class="line review-head">
+        <div><h2 id="group-name"></h2><p id="evidence"></p></div>
+        <div class="line"><button id="export" type="button">Export decisions</button><button id="local-trash" type="button" hidden>macOS Trash</button><button id="local-restore" type="button" hidden>Restore</button><button id="cloud-trash" type="button" hidden>Google Photos Trash</button></div>
+      </header>
+      <div class="tools line">
+        <label>Default keepers <input id="default-count" type="number" min="1" value="1"></label>
+        <label>This group <input id="group-count" type="number" min="1" placeholder="Default"></label>
+        <label><input id="linked" type="checkbox" checked> Link pan and zoom</label>
+        <label>View <select id="zoom"><option value="fit">Fit</option><option value="native">Native crop</option></select></label>
+        <button id="packet" type="button">Export AI review packet</button>
+        <button id="undo" type="button" disabled>Undo</button>
+      </div>
+      <div id="panels"></div>
+      <div id="film" aria-label="Photos in group"></div>
+    </section>
+  </div>
+  <dialog id="local-approval">
+    <h2 id="local-title">Review macOS Trash</h2>
+    <ul id="local-list"></ul>
+    <p id="local-status" role="status"></p>
+    <div class="line">
+      <button id="local-start" type="button">Move selected to Trash</button>
+      <button id="local-all" type="button" hidden>Restore batch</button>
+      <button id="local-close" type="button">Close</button>
+    </div>
+  </dialog>
+  <dialog id="cloud-approval">
+    <h2>Review Google Photos Trash</h2>
+    <p>Choose which proposed discards to move to Google Photos Trash.</p>
+    <ul id="cloud-list"></ul>
+    <div class="line">
+      <button id="cloud-start" type="button">Move selected to Trash</button>
+      <button id="cloud-close" type="button">Close</button>
+    </div>
+    <p id="cloud-status" role="status"></p>
+  </dialog>
+  <p id="status" role="status" aria-live="polite"></p>
+</main>
+</body>
+</html>

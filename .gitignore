@@ -1,0 +1,16 @@
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.cache/
+work/
+dist/
+build-culling/
+extension_test/review/
+public/*.zip
+.env*
+*.pem
+*.key
+code/*.json
+.DS_Store
+*.log

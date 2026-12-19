@@ -1,0 +1,31 @@
+{
+  "name": "shutterwinn",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "jsdom": "^29.1.1",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wabt": "1.0.37"
+  },
+  "scripts": {
+    "start": "npm run build && bash start.sh",
+    "build": "npm run pack-extension",
+    "build:standalone": "npm run build && python3 scripts/standalone.py",
+    "build:culling": "npm run build",
+    "test": "vitest run",
+    "pack-extension": "vite build && bash pack-extension.sh",
+    "release": "npm test && npm run build && python3 scripts/smoke.py && python3 scripts/package_release.py"
+  },
+  "license": "AGPL-3.0-only"
+}

@@ -1,0 +1,40 @@
+{
+  "action": {
+    "default_icon": "logo.png",
+    "default_popup": "popup.html",
+    "default_title": "ShutterWinn"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "description": "Review local photos with the ShutterWinn server and optionally import from Google Photos.",
+  "externally_connectable": {
+    "matches": [
+      "http://127.0.0.1:8765/*",
+      "http://localhost:8765/*"
+    ]
+  },
+  "host_permissions": [
+    "https://photos.google.com/*",
+    "https://*.googleusercontent.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "icons": {
+    "128": "logo.png"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7T8MbeuKDqgpZfMo9CY6sTte4o6uUkIS7zWjVRXx6A2cRedKZVOjqekL+VP6kO6JiUhipec/mXyxA/gxpHCIb6I8zXEF3yZB326iumErlx/GAF00W14QenLl00AhSS6Sdn1WW0g9H+sAvYWYj8gNHMs6ONNHFL9IAOBF3/45rn966qeJRH7oJ4lluOEGiXECR4Kip5U8LiDRixfNurlcBbL03TCoRD9HYtUtIRfu5/2M4mR9OCI4K+FcXi3jBK3SU+FmKshVjoiHpcYhzUyz1y/W3AnQaUo+cj/0CDFvHRmW5M4mPhQ8h8+pY4mwZsobFJZ/MRn8y6GJUn5bwAIsPwIDAQAB",
+  "manifest_version": 3,
+  "name": "ShutterWinn",
+  "optional_host_permissions": [
+    "https://photos.fife.usercontent.google.com/*",
+    "https://lh3.google.com/*"
+  ],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "tabs",
+    "webRequest"
+  ],
+  "version": "0.1.0"
+}

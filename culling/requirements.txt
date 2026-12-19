@@ -1,0 +1,4 @@
+pillow>=10.0
+pillow-heif>=0.16
+ImageHash>=4.3
+opencv-python-headless

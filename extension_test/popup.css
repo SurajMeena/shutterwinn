@@ -1,0 +1,63 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f5f7f5;
+  --card: white;
+  --ink: #172722;
+  --muted: #60676a;
+  --line: #e4e8e5;
+  --accent: #17634e;
+  --tint: #e5f3ed;
+  --flag: #7c4c1a;
+  --flag-bg: #f7eedf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131416;
+    --card: #1e2023;
+    --ink: #f0f1f3;
+    --muted: #abb0b9;
+    --line: #383b41;
+    --accent: #90dfbc;
+    --tint: #203931;
+    --flag: #f0cd8f;
+    --flag-bg: #3d3121;
+  }
+}
+body {
+  width: 364px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.45 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+header, a, dl div, dt { display: flex; align-items: center; gap: 10px; }
+header { padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+strong { font-size: 19px; letter-spacing: -.04em; }
+a { margin-left: auto; color: var(--accent); gap: 5px; text-decoration: none; font-weight: 600; }
+a:hover { text-decoration: underline; }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+a svg { width: 14px; }
+main { padding: 20px; }
+h1 { margin: 0; font-size: 21px; letter-spacing: -.04em; }
+dl { background: var(--card); margin: 14px 0; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; }
+dl div { justify-content: space-between; min-height: 52px; }
+dl div + div { border-top: 1px solid var(--line); }
+dt { font-weight: 550; }
+dt svg { color: var(--muted); }
+dd { margin: 0; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 20px; color: var(--muted); }
+dd[data-state="allowed"] { color: var(--accent); background: var(--tint); }
+dd[data-state="missing"] { color: var(--flag); background: var(--flag-bg); }
+p { margin: 0 0 16px; color: var(--muted); }
+button {
+  width: 100%; border: 0; border-radius: 12px; min-height: 44px;
+  color: white; background: #17634e; cursor: pointer;
+  font: inherit; font-weight: 600; font-size: 14px;
+}
+button:enabled:hover { background: #104b3b; }
+button:enabled:active { transform: translateY(1px); }
+button:disabled { cursor: wait; background: var(--line); color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+p:last-of-type:has(+ button[hidden]) { margin-bottom: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background .18s, transform .15s; }
+}

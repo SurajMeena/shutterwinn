@@ -1,0 +1,187 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import App from './App';
+
+test('Duplicate Finder uses ShutterWinn review with near-identical matching', async () => {
+  const previous = global.fetch;
+  global.fetch = vi.fn(async (url) => ({ ok: true, json: async () =>
+    url.endsWith('/batches') ? [] : { preset: 'same-scene', aiReview: true } }));
+  try {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Finder' }));
+    expect(screen.getByRole('heading', { name: 'Duplicate Finder' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Google Photos' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByText('Scan options'));
+    expect(screen.getByLabelText('Scan mode')).toHaveValue('near-identical');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Google Photos' }));
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/cull/library-picker',
+      expect.objectContaining({ method: 'POST', body: expect.stringContaining('"similarity":"near-identical"') })));
+  } finally {
+    global.fetch = previous;
+  }
+});
+
+test('collapsed scan options still apply when starting a local batch', async () => {
+  const previousFetch = global.fetch;
+  window.history.replaceState(null, '', '/review/');
+  const create = vi.fn();
+  global.fetch = vi.fn(async (url, options) => {
+    if (options?.method === 'POST') {
+      create(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ id: 'b'.repeat(32) }) };
+    }
+    return { ok: true, json: async () => url.endsWith('/similarity-settings')
+      ? { preset: 'same-scene', aiReview: true }
+      : url.endsWith('/batches') ? [] : { status: 'cancelled' } };
+  });
+  try {
+    render(<App />);
+    const sample = screen.getByRole('button', { name: 'Keep sample 3' });
+    fireEvent.click(sample);
+    expect(sample).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Google Photos' }));
+    expect(screen.getByRole('button', { name: 'Choose Google Photos' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Local folder' }));
+    const scanOptions = await screen.findByText('Scan options');
+    await screen.findByText('Same scene · Local AI');
+    expect(screen.getByLabelText('Specific files')).not.toBeVisible();
+    fireEvent.change(screen.getByLabelText('Folder path'), { target: { value: '/Photos' } });
+    fireEvent.click(scanOptions);
+    expect(screen.getByLabelText('Specific files')).not.toBeVisible();
+    fireEvent.change(screen.getByLabelText('Scan mode'), { target: { value: 'quality' } });
+    expect(screen.queryByLabelText('Local AI for uncertain matches')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Scan mode'), { target: { value: 'same-scene' } });
+    fireEvent.click(screen.getByText('Advanced'));
+    expect(screen.getByLabelText('Specific files')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Specific files'), { target: { value: 'trip/a.jpg' } });
+    fireEvent.change(screen.getByLabelText('Local model folder'), { target: { value: '/Models/DINO' } });
+    fireEvent.click(scanOptions);
+    expect(screen.getByLabelText('Specific files')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze photos' }));
+    await screen.findByText('Batch cancelled');
+    expect(create).toHaveBeenCalledWith({
+      type: 'local', folder: '/Photos', files: ['/Photos/trip/a.jpg'], recursive: true,
+      rankOnly: false, similarity: 'same-scene', aiReview: true, aiModel: '/Models/DINO',
+    });
+  } finally {
+    global.fetch = previousFetch;
+    window.history.replaceState(null, '', '/');
+  }
+});
+
+test('culling shows matches by default and labels individual photos when requested', async () => {
+  const previousFetch = global.fetch;
+  const batch = 'a'.repeat(32);
+  window.history.replaceState(null, '', `/review/?batch=${batch}`);
+  const units = ['one', 'two', 'three', 'solo', 'low'].map((id) => ({
+    id, primary: id, files: [{ id, name: `${id}.jpg`, size: [1200, 800], bytes: 1600000, previewKind: 'Decoded image', clipping: 0 }],
+  }));
+  const manifest = {
+    units, source: 'local', fileCount: 5, skipped: [],
+    groups: [
+      { id: 'exact', type: 'Exact byte matches', members: ['one', 'two', 'three'], reason: 'Same bytes.' },
+      { id: 'quality', type: 'Quality flags', members: ['low'], reason: 'The native image contains fewer than 2 megapixels.' },
+      { id: 'single', type: 'Ungrouped', members: ['solo'], reason: 'No verified equivalent.' },
+    ],
+  };
+  let decisions = { version: 0, choices: {}, counts: {}, defaultCount: 1 };
+  global.fetch = vi.fn(async (url, options) => {
+    if (url.endsWith('/decisions')) {
+      const body = JSON.parse(options.body);
+      expect(body.version).toBe(decisions.version);
+      decisions = { ...body, version: body.version + 1 };
+      return { ok: true, json: async () => decisions };
+    }
+    return { ok: true, json: async () => ({ manifest, decisions }) };
+  });
+  try {
+    render(<App />);
+    const queue = await screen.findByRole('complementary', { name: /review queue/i });
+    expect(screen.getByRole('button', { name: 'Compare fine detail' })).toBeInTheDocument();
+    expect(within(queue).getByRole('button', { name: /one.jpg exact byte matches 3 photos 3 left/i })).toHaveAttribute('aria-current', 'true');
+    expect(within(queue).queryByRole('button', { name: /solo.jpg/i })).not.toBeInTheDocument();
+    expect(within(queue).queryByRole('button', { name: /low.jpg/i })).not.toBeInTheDocument();
+    expect(within(queue).getByText('Options').closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(within(queue).getByText('Options'));
+    expect(within(queue).getByRole('button', { name: 'Similarity settings' })).toBeVisible();
+    fireEvent.change(within(queue).getByRole('combobox', { name: 'Show' }), { target: { value: 'Quality flags' } });
+    expect(within(queue).getByRole('button', { name: /low.jpg low resolution/i })).toBeInTheDocument();
+    expect(within(queue).getByText(/active filter$/i)).toBeInTheDocument();
+    fireEvent.change(within(queue).getByRole('combobox', { name: 'Show' }), { target: { value: 'review' } });
+    const filmstrip = screen.getByRole('list', { name: 'Photos in this group' });
+    expect(within(filmstrip).getAllByRole('checkbox')).toHaveLength(3);
+    expect(within(filmstrip).getByRole('checkbox', { name: 'Compare three.jpg' })).not.toBeChecked();
+    expect(within(filmstrip).getByRole('checkbox', { name: 'Compare three.jpg' })).not.toHaveAccessibleDescription();
+    const reason = screen.getByText(/files in this group have identical bytes/i);
+    expect(reason).not.toBeVisible();
+    fireEvent.click(screen.getByText('Suggested keeper'));
+    expect(reason).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep one.jpg' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Propose discard two.jpg' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(decisions.choices).toEqual({ one: 'keep', two: 'discard', three: 'discard' });
+    expect(within(queue).getByRole('button', { name: /one.jpg exact byte matches 3 photos reviewed/i })).toBeInTheDocument();
+    expect(within(filmstrip).getByRole('checkbox', { name: 'Compare one.jpg' })).toHaveAccessibleDescription('Reviewed · Marked Keep');
+    const third = within(filmstrip).getByRole('checkbox', { name: 'Compare three.jpg' });
+    expect(third).toHaveAccessibleDescription('Reviewed · Proposed for discard');
+    expect(third).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep two.jpg' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Keep two.jpg' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(decisions.choices).toEqual({ one: 'keep', two: 'keep', three: 'discard' });
+    expect(within(filmstrip).getByRole('checkbox', { name: 'Compare two.jpg' })).toHaveAccessibleDescription('Reviewed · Marked Keep');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Keep two.jpg' })).toHaveAttribute('aria-pressed', 'false'));
+    expect(decisions.choices).toEqual({ one: 'keep', two: 'discard', three: 'discard' });
+    fireEvent.click(screen.getByLabelText('Review settings'));
+    fireEvent.change(screen.getByRole('combobox', { name: 'View' }), { target: { value: 'native' } });
+    expect(screen.getByRole('img', { name: 'one.jpg' })).toHaveAttribute('src', expect.stringContaining('/crop/one?'));
+    fireEvent.change(within(queue).getByRole('combobox', { name: 'Show' }), { target: { value: 'Ungrouped' } });
+    expect(screen.getByRole('img', { name: 'solo.jpg' })).toHaveAttribute('src', `/api/cull/${batch}/preview/solo`);
+    expect(screen.getByRole('button', { name: 'Open fullscreen solo.jpg' })).toBeInTheDocument();
+    expect(within(queue).getByRole('button', { name: /solo.jpg no review needed/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Keep solo.jpg' })).not.toBeInTheDocument();
+    expect(screen.getByText(/1200 × 800 · 1.6 MB/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Propose discard solo.jpg' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Decision note')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('More actions for solo.jpg'));
+    expect(screen.queryByLabelText('Decision note')).not.toBeInTheDocument();
+  } finally {
+    global.fetch = previousFetch;
+    window.history.replaceState(null, '', '/');
+  }
+});
+
+test.each(['AI suggestions', 'Same scene suggestions', 'Grouped by you'])(
+  'Keep proposes every other photo in %s and leaves unrelated photos alone',
+  async (type) => {
+    const previous = global.fetch;
+    const batch = 'b'.repeat(32);
+    window.history.replaceState(null, '', `/review/?batch=${batch}`);
+    const members = ['one', 'two', 'three'];
+    const units = [...members, 'other'].map(id => ({
+      id, primary: id, files: [{ id, name: `${id}.jpg`, size: [1200, 800], bytes: 100, clipping: 0 }],
+    }));
+    const manifest = {
+      units, source: 'local', fileCount: 4, skipped: [],
+      groups: [{ id: 'group', type, members, reason: 'Similar frames' }],
+    };
+    let decisions = { version: 0, choices: { other: 'flag' }, counts: {}, defaultCount: 1 };
+    global.fetch = vi.fn(async (url, options) => {
+      if (url.endsWith('/decisions')) {
+        decisions = { ...JSON.parse(options.body), version: decisions.version + 1 };
+        return { ok: true, json: async () => decisions };
+      }
+      return { ok: true, json: async () => ({ manifest, decisions }) };
+    });
+    try {
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep one.jpg' }));
+      await waitFor(() => expect(decisions.choices).toEqual({
+        one: 'keep', two: 'discard', three: 'discard', other: 'flag',
+      }));
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(decisions.choices).toEqual({ other: 'flag' }));
+    } finally {
+      global.fetch = previous;
+      window.history.replaceState(null, '', '/review/');
+    }
+  },
+);

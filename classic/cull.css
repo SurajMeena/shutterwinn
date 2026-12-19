@@ -1,0 +1,66 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--font); }
+[hidden] { display: none !important; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, input:not([type=radio], [type=checkbox]), textarea, select {
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); padding: .5rem .65rem;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { cursor: default; opacity: .55; }
+button.primary { background: var(--ink); color: var(--paper); }
+button.primary:hover { background: var(--ink-2); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.bar { padding: .8rem clamp(1rem, 3vw, 2.25rem); display: flex; align-items: center; gap: 1.25rem; border-bottom: 1px solid var(--border); }
+.bar h1 { font-size: 1.15rem; margin: 0; }
+.bar button { margin-left: auto; }
+main { padding: clamp(1rem, 3vw, 2.25rem); }
+h2 { font-size: 1.2rem; margin: 0 0 .4rem; }
+p { margin: .2rem 0 .8rem; }
+label { display: block; }
+.import { max-width: 42rem; margin: 2rem auto; }
+.import form { display: grid; gap: 1rem; margin: 1rem 0 2rem; }
+fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0; }
+#folder, textarea { width: 100%; }
+#files { margin-bottom: .4rem; }
+.line { display: flex; align-items: center; gap: .65rem; }
+#review { display: grid; grid-template-columns: minmax(10rem, 17rem) minmax(0, 1fr); gap: clamp(1rem, 2.5vw, 2rem); }
+aside { border-right: 1px solid var(--border); padding-right: 1rem; min-width: 0; }
+#queue { list-style: none; padding: 0; max-height: 58vh; overflow-y: auto; }
+#queue button { text-align: left; width: 100%; margin: 0 0 .4rem; }
+button[aria-current=true], button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-tint); }
+.review-head { justify-content: space-between; }
+.tools { flex-wrap: wrap; margin: .65rem 0; }
+.tools input[type=number] { width: 5rem; }
+#panels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .65rem; }
+.panel { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; min-width: 0; background: var(--surface); }
+.viewer { height: clamp(12rem, 48vh, 34rem); display: grid; place-items: center; overflow: hidden; background: #0d0e11; }
+.viewer img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.viewer.native img { width: auto; height: auto; max-width: 100%; max-height: 100%; cursor: crosshair; }
+.details { padding: .65rem; display: grid; gap: .35rem; overflow-wrap: anywhere; }
+.details small, #summary, #evidence { color: var(--ink-2); }
+#film { display: flex; gap: .4rem; overflow-x: auto; padding: .7rem .2rem; }
+#film button { width: 5.5rem; flex: 0 0 auto; padding: .23rem; }
+#film img { width: 100%; height: 3.6rem; object-fit: cover; display: block; border-radius: 3px; }
+#film span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; }
+#status { margin-top: .8rem; min-height: 1.5em; }
+@media (max-width: 850px) {
+  #review { grid-template-columns: minmax(0, 1fr); }
+  aside { border: 0; padding: 0; }
+  #queue { display: flex; gap: .4rem; overflow: auto; }
+  #queue li { flex: 0 0 auto; }
+  #panels { grid-auto-columns: minmax(calc(50% - .35rem), 1fr); overflow-x: auto; }
+}
+
+dialog { width: min(42rem, calc(100vw - 2rem)); max-height: 82vh; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; padding: 1.3rem; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+#cloud-list { max-height: 42vh; overflow: auto; padding-left: 1.25rem; }
+#cloud-list li { min-height: 4.25rem; padding: .35rem 0; }
+#cloud-list img { width: 3.5rem; height: 3.5rem; object-fit: cover; vertical-align: middle; margin-right: .5rem; }
+.photo-link { width: 100%; min-width: 0; }
+
+#local-list { padding-left: 1.25rem; max-height: 46vh; overflow: auto; }
+#local-list li { margin-bottom: .7rem; overflow-wrap: anywhere; }
+#local-list small { display: block; }

@@ -1,0 +1,12 @@
+{
+  "name": "ShutterWinn",
+  "short_name": "ShutterWinn",
+  "display": "standalone",
+  "start_url": "./",
+  "background_color": "#f5f7f5",
+  "theme_color": "#17634e",
+  "icons": [
+    {"sizes":"192x192","src":"logo192.png","type":"image/png"},
+    {"sizes":"512x512","src":"logo512.png","type":"image/png"}
+  ]
+}
