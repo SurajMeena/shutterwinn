@@ -1,6 +1,7 @@
 """Import Google Photos library previews with the IDs needed for Trash."""
 from base64 import b64decode
 from binascii import Error as Base64Error
+from datetime import date
 from io import BytesIO
 from tempfile import TemporaryDirectory
 import re
@@ -40,8 +41,8 @@ def start(body, *, picker=False):
     limit = body.get("limit", cull.LIMIT)
     if type(limit) is not int or not 1 <= limit <= cull.LIMIT:
         raise ValueError(f"Choose between 1 and {cull.LIMIT} Google Photos images.")
-    scope = body.get("scope") or ("select" if picker else "full")
-    if scope not in {"select", "full", "year", "range"}:
+    scope = body.get("scope", "select" if picker else "full")
+    if not isinstance(scope, str) or scope not in {"select", "full", "year", "range"}:
         raise ValueError("Choose a valid Google Photos scan scope.")
     extra = {"scope": scope}
     if scope == "year":
@@ -55,6 +56,11 @@ def start(body, *, picker=False):
                 or not isinstance(end_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", end_date)
                 or start_date > end_date):
             raise ValueError("Choose a valid date range.")
+        try:
+            date.fromisoformat(start_date)
+            date.fromisoformat(end_date)
+        except ValueError as exc:
+            raise ValueError("Choose a valid calendar date range.") from exc
         extra.update({"from": start_date, "to": end_date})
     batch = cull.create_batch({"type": "library", "limit": limit, "libraryPicker": picker, "rankOnly": body.get("rankOnly") is True,
                                **extra, **options(body), "aiModel": body.get("aiModel", "")})
@@ -91,8 +97,8 @@ def check_import(batch, item, picker=None):
     allowed_keys = cull.read(batch / "picker-keys.json")
     if allowed_keys is not None and item["mediaKey"] not in allowed_keys:
         raise ValueError("This item was not in the confirmed Google Photos selection.")
-    if picker and allowed_keys is None:
-        raise ValueError("This item was not in the confirmed Picker selection.")
+    if (source.get("libraryPicker") or source.get("scope") == "select") and allowed_keys is None:
+        raise ValueError("Confirm the Google Photos selection before importing images.")
     return source, progress
 
 

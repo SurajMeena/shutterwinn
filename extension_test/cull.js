@@ -4,7 +4,7 @@ const PHOTOS_ORIGIN = "https://photos.google.com";
 const PHOTOS_PERMISSION = {origins: [PHOTOS_ORIGIN + "/*"]};
 const SIGN_IN = "Sign in at photos.google.com in this Chrome profile, open your photo library, and retry.";
 const SITE_ACCESS = "Chrome blocked Google Photos access. Open the ShutterWinn extension popup, choose Enable Google Photos access, and retry.";
-const TAB_ACCESS = "Dia has granted Google Photos access, but the extension could not connect to this tab. Reload your Google Photos library and retry.";
+const TAB_ACCESS = "The browser has granted Google Photos access, but the extension could not connect to this tab. Reload your Google Photos library and retry.";
 let libraryBusy = false;
 
 function libraryTabSlot({url}) {
@@ -25,6 +25,29 @@ function isPhotosPage(tab) {
     const {origin, pathname} = new URL(tab.url);
     return origin === PHOTOS_ORIGIN && !/^\/(?:u\/\d+\/)?integration\//.test(pathname);
   } catch {
+    return false;
+  }
+}
+
+// Extension review pages may connect without sender.tab. Only fall back
+// to the active page if its URL matches the sender that opened this port.
+async function reviewTabId(sender) {
+  if (sender.tab?.id != null) return sender.tab.id;
+  const [active] = await chrome.tabs.query({active: true, lastFocusedWindow: true}).catch(() => []);
+  return active?.url === sender.url ? active?.id : undefined;
+}
+
+async function returnToReview(tabId, origin) {
+  if (tabId == null) return false;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    const url = new URL(tab.pendingUrl || tab.url);
+    if (url.protocol + "//" + url.host !== origin || !url.pathname.startsWith("/review/")) return false;
+    const current = await chrome.tabs.update(tabId, {active: true});
+    await chrome.windows.update(current.windowId, {focused: true});
+    return true;
+  } catch {
+    // A closed or inaccessible tab should never prevent an import.
     return false;
   }
 }
@@ -153,14 +176,14 @@ function mountInPageSelector(token, limit) {
     if (timer || destroyed) return;
     timer = setTimeout(() => { timer = null; render(); }, 100);
   }
-  function destroy() {
+  function destroy(keepNotice = false) {
     if (destroyed) return;
     destroyed = true;
     if (timer) clearTimeout(timer);
     observer.disconnect();
     document.removeEventListener("click", schedule, true);
     document.removeEventListener("keyup", schedule, true);
-    host.remove();
+    if (!keepNotice) host.remove();
     if (window[KEY]?.token === token) delete window[KEY];
   }
   const observer = new MutationObserver(schedule);
@@ -174,12 +197,21 @@ function mountInPageSelector(token, limit) {
   importBtn.addEventListener("click", () => {
     const keys = selectedKeys();
     if (!keys.length || keys.length > limit) return render();
-    countEl.textContent = `Importing ${keys.length} ${keys.length === 1 ? "photo" : "photos"}…`;
-    hintEl.textContent = "Switch back to ShutterWinn to track progress";
-    importBtn.disabled = true;
-    cancelBtn.disabled = true;
-    destroy();
-    chrome.runtime.sendMessage({type: "shutterwinnInPageSelection", token, keys}).catch(() => {});
+    destroy(true);
+    shadow.querySelector(".actions").remove();
+    countEl.setAttribute("role", "status");
+    countEl.textContent = "Return to ShutterWinn to follow the import";
+    hintEl.textContent = "You can leave this Google Photos tab open.";
+    const dismiss = () => {
+      document.removeEventListener("visibilitychange", dismiss);
+      host.remove();
+    };
+    document.addEventListener("visibilitychange", dismiss);
+    setTimeout(dismiss, 10000);
+    chrome.runtime.sendMessage({type: "shutterwinnInPageSelection", token, keys}).catch(() => {
+      countEl.textContent = "Return to ShutterWinn and retry the import";
+      hintEl.textContent = "The extension disconnected.";
+    });
   });
   (document.body || document.documentElement).appendChild(host);
   window[KEY] = {token, destroy};
@@ -207,7 +239,9 @@ async function selectPhotosInPage(tabId, signal, limit = 500) {
   const token = crypto.randomUUID();
   const inject = () => chrome.scripting.executeScript({
     target: {tabId}, func: mountInPageSelector, args: [token, limit],
-  }).catch(() => {});
+  }).catch(() => {
+    inPageSelections.get(token)?.reject(new LibraryAccessError(TAB_ACCESS));
+  });
   const keys = new Promise((resolve, reject) => {
     inPageSelections.set(token, {tabId, resolve, reject});
   });
@@ -224,7 +258,7 @@ async function selectPhotosInPage(tabId, signal, limit = 500) {
   signal.addEventListener("abort", stop, {once: true});
   try {
     if (signal.aborted) stop();
-    await inject();
+    else void inject();
     return await keys;
   } finally {
     clearTimeout(timer);
@@ -427,13 +461,13 @@ async function sendPickerBytes(blob, key, connected, send) {
   }
 }
 
-async function importPickerItems(tabId, keys, session, controller, upload, send) {
+async function importPickerItems(tabId, keys, session, controller, upload, send, expectedAccount) {
   const {signal} = controller;
   const itemAction = session ? "pickerItem" : "libraryItem";
   const itemParams = (mediaKey, account) => session
     ? {mediaKey, session, ...(account && {account})}
     : {mediaKey, ...(account && {account})};
-  const first = await runInLibrary(tabId, itemAction, itemParams(keys[0]));
+  const first = await runInLibrary(tabId, itemAction, itemParams(keys[0], expectedAccount));
   const {account} = first;
   const remaining = keys.entries();
 
@@ -486,7 +520,7 @@ async function scanLibrary(tabId, limit, connected, upload, signal, send, filter
   let skipped = 0;
   const matched = [];
   do {
-    const page = await runInLibrary(tabId, "page", {cursor, account, startMs, endMs});
+    const page = await runInLibrary(tabId, "page", {cursor, account, startMs, endMs, keysOnly: fullSize});
     account = page.account;
     for (const {url, ...item} of page.items) {
       if (!connected()) return {count, skipped};
@@ -519,12 +553,19 @@ async function scanLibrary(tabId, limit, connected, upload, signal, send, filter
       if (count === limit) break;
     }
     if (fullSize) send({type: "scanListing", found: matched.length, limit});
-    if (startMs !== null && page.oldestMs !== null && page.oldestMs < startMs - 86_400_000) break;
+    if (startMs !== null && page.oldestMs !== null && page.oldestMs < startMs - 86_400_000) {
+      cursor = null;
+      break;
+    }
+    if ((fullSize ? matched.length : count) >= limit) break;
     cursor = page.cursor;
     if (cursor && cursors.has(cursor)) throw new Error("Google Photos repeated a library page.");
     cursors.add(cursor);
   } while (connected() && (fullSize ? matched.length : count) < limit && cursor && cursors.size < maxPages);
-  if (fullSize) return {keys: matched, count: matched.length, skipped};
+  if (fullSize && connected() && cursor && cursors.size >= maxPages && matched.length < limit) {
+    throw new Error("The scan reached its page limit before finishing. Select photos directly in Google Photos.");
+  }
+  if (fullSize) return {keys: matched, account, count: matched.length, skipped};
   return {count, skipped};
 }
 
@@ -603,9 +644,10 @@ function handleLibraryPort(port) {
         if (!await chrome.permissions.contains(PHOTOS_PERMISSION)) {
           throw new LibraryAccessError(SITE_ACCESS);
         }
+        const reviewId = await reviewTabId(port.sender);
         library = await openSelectionTab();
         const deadline = Date.now() + 45000;
-        let signedIn = false;
+        let selectionAccount;
         while (connected && Date.now() < deadline) {
           const tabCheck = await chrome.tabs.get(library.tab.id).catch(() => null);
           if (!tabCheck) throw new LibraryAccessError(SIGN_IN);
@@ -624,20 +666,22 @@ function handleLibraryPort(port) {
             throw error;
           });
           if (check.account) {
-            signedIn = true;
+            selectionAccount = check.account;
             break;
           }
           await new Promise((resolve) => setTimeout(resolve, 400));
         }
         if (!connected) return;
-        if (!signedIn) throw new LibraryAccessError(SIGN_IN);
+        if (!selectionAccount) throw new LibraryAccessError(SIGN_IN);
         const keys = await selectPhotosInPage(library.tab.id, controller.signal, limit || 500);
+        if (!connected) return;
+        await returnToReview(reviewId, port.sender.origin);
         if (!connected) return;
         await new Promise((resolve, reject) => {
           confirmSelection = {resolve, reject};
           send({type: "pickerSelection", keys});
         });
-        await importPickerItems(library.tab.id, keys, null, controller, upload, send);
+        await importPickerItems(library.tab.id, keys, null, controller, upload, send, selectionAccount);
         send({type: "complete"});
         return;
       }
@@ -673,12 +717,13 @@ function handleLibraryPort(port) {
       if (!connected) return;
       if (action === "scanLibrary") {
         const result = await scanLibrary(library.tab.id, limit, () => connected, upload, controller.signal, send, {startMs, endMs, fullSize});
+        if (!connected) return;
         if (fullSize) {
           if (!result.keys.length) {
             throw new Error("No Google Photos images matched the selected scan scope.");
           }
           send({type: "scanMatched", count: result.keys.length});
-          await importPickerItems(library.tab.id, result.keys, null, controller, upload, send);
+          await importPickerItems(library.tab.id, result.keys, null, controller, upload, send, result.account);
           send({type: "complete", count: result.keys.length, skipped: result.skipped});
         } else {
           send({type: "complete", ...result});

@@ -20,11 +20,11 @@
   },
   "scripts": {
     "start": "npm run build && bash start.sh",
-    "prebuild": "node -e \"const [M,m]=process.versions.node.split('.').map(Number); if(M<22||(M===22&&m<12)){console.error('Building ShutterWinn from source requires Node.js 22.12 or newer (https://nodejs.org/).\\nOr download the prebuilt release (no Node.js needed): https://github.com/SurajMeena/shutterwinn/releases/latest/download/shutterwinn.zip'); process.exit(1);}\"",
+    "prebuild": "node scripts/check-build.mjs",
     "build": "npm run pack-extension",
     "build:standalone": "npm run build && python3 scripts/standalone.py",
     "build:culling": "npm run build",
-    "test": "vitest run",
+    "test": "vitest run && node --test scripts/library.test.mjs",
     "pack-extension": "vite build && bash pack-extension.sh",
     "release": "npm test && npm run build && python3 scripts/smoke.py && python3 scripts/package_release.py"
   },

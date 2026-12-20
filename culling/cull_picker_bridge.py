@@ -60,6 +60,8 @@ def confirm_library(batch, body):
         session = cull.read(batch / "picker.json")
         source = cull.read(batch / "source.json")
         progress = cull.read(batch / "progress.json")
+        if len(keys) > source.get("limit", cull.LIMIT):
+            raise ValueError("The selection exceeds the batch limit.")
         is_picker = bool(source.get("libraryPicker"))
         if is_picker:
             if not session or progress.get("status") != "receiving":

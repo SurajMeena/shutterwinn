@@ -76,6 +76,14 @@ async function googlePhotosLibrary(action, options) {
       }
       return true;
     });
+    // Full-size imports fetch metadata per photo. Avoid a redundant RPC on each page.
+    if (options.keysOnly) {
+      return {
+        account, cursor: typeof cursor === "string" && cursor ? cursor : null,
+        oldestMs: Number.isFinite(oldestMs) ? oldestMs : null,
+        items: items.map(row => ({mediaKey: row[0]})),
+      };
+    }
     const names = new Map();
     if (items.length) {
       const fields = Array(35).fill(null);

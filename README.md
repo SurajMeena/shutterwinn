@@ -19,7 +19,7 @@ No Google Cloud project, OAuth setup, or `credentials.json` is required. Google 
 1. In Chrome, open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked** to select the `extension_test` folder. Remove any old Google Photos Deleter installation first.
 2. Click the **ShutterWinn** extension icon in Chrome and choose **Enable Google Photos access** if prompted. Make sure you are signed in to `photos.google.com` in the same Chrome profile.
 3. Choose **Google Photos** in either workspace and pick a **Scan scope**:
-   - **Select photos** *(default)* — opens your signed-in Google Photos tab with a floating ShutterWinn bar. Check photos in your timeline, an album, or search, then click **Import**.
+   - **Select photos** *(default)* — opens your signed-in Google Photos tab with a floating ShutterWinn bar. Check photos in your timeline, an album, or search, then click **Import**. Chrome switches back to the ShutterWinn tab where you started. If it stays on Google Photos, return to that tab to follow progress.
    - **Full library** — scans up to 500 of your most recent photos.
    - **By year** — scans up to 500 photos from a chosen year.
    - **Date range** — scans up to 500 photos within a chosen date range.
@@ -35,10 +35,14 @@ The [standalone extension](STANDALONE.md) runs without a local server. Scans are
 
 ## Development
 
-Source builds also require Node.js 22.12+ and npm. Run `npm ci` once, `npm run build` to generate the bundled extension interface after a source checkout, and `npm start` after editing the UI. Run `npm test` for UI tests and `npm run release` to build, scan disposable sample images and package the app. See [release notes](DEPLOY.md) and [review workflows](WORKFLOWS.md).
+Source builds also require Node.js 22.12+ and npm. Run `npm ci --include=dev --include=optional` once, `npm run build` to generate the bundled extension interface after a source checkout, and `npm start` after editing the UI. Run `npm test` for UI tests and `npm run release` to build, scan disposable sample images and package the app. See [release notes](DEPLOY.md) and [review workflows](WORKFLOWS.md).
 
 The sample uses a [landscape from Unsplash](https://images.unsplash.com/photo-1470770841072-f978cf4d019e). The interface requests DM Sans from Google Fonts. Local scans do not require a Google account.
 
 ## License
 
 ShutterWinn is licensed under the [GNU Affero General Public License v3.0 only](LICENSE). See [third-party notices](THIRD_PARTY.md) for bundled libraries and the sample photo.
+
+## Source build troubleshooting
+
+If Vite reports “Cannot find native binding”, run `npm ci --include=dev --include=optional` in the project folder, then `npm run build`. This reinstalls the platform-specific Rolldown package for the current Node architecture. Keep the committed lockfile. Avoid copying node_modules between computers or between Intel and Apple Silicon environments. The [prebuilt ZIP](https://github.com/SurajMeena/shutterwinn/releases/latest/download/shutterwinn.zip) skips the Node build entirely.

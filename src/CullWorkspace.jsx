@@ -210,7 +210,7 @@ function explainKeeper(group, photo, alternative) {
 }
 
 const scanStages = {
-  selection: ['selection', 'Select photos in Google Photos', 'Check photos in your Google Photos tab, then click Import in the floating bar.'],
+  selection: ['selection', 'Select photos in Google Photos', 'Check photos in your Google Photos tab, then click Import to return to ShutterWinn.'],
   listing: ['selection', 'Finding matching photos', 'Scanning your signed-in Google Photos library for matching items.'],
   download: ['download', 'Importing full-size photos', 'ShutterWinn downloads several selected photos at a time. Review opens when analysis finishes.', 'photos downloaded'],
   inventory: ['inspect', 'Finding photos to inspect', 'Collecting the supported files in this batch.'],
@@ -381,7 +381,7 @@ function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
   }[scope];
 
   const googleHint = {
-    select: 'Check photos in your Google Photos tab, then click Import.',
+    select: 'Check photos in your Google Photos tab, then click Import to return here.',
     full: 'Scans up to 500 most recent photos.',
     year: `Scans up to 500 photos from ${year}.`,
     range: 'Scans up to 500 photos in this date range.',

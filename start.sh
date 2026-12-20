@@ -20,7 +20,20 @@ if [[ ! -f build-culling/index.html ]]; then
     echo 'Or download the prebuilt release (no Node.js needed): https://github.com/SurajMeena/shutterwinn/releases/latest/download/shutterwinn.zip' >&2
     exit 1
   fi
-  if [[ ! -d node_modules ]]; then npm ci; fi
+  if ! command -v npm >/dev/null 2>&1; then
+    echo 'Source builds require npm. Install it with Node.js or use the prebuilt ZIP.' >&2
+    exit 1
+  fi
+  if [[ ! -d node_modules ]]; then
+    npm ci --include=dev --include=optional
+  else
+    node scripts/check-build.mjs || {
+      status=$?
+      if [[ "$status" != 2 ]]; then exit "$status"; fi
+      echo 'Reinstalling the locked build dependencies…'
+      npm ci --include=dev --include=optional
+    }
+  fi
   npm run build
 fi
 export SHUTTERWINN_OPEN="${SHUTTERWINN_OPEN:-1}"
