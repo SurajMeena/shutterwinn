@@ -1,6 +1,43 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App';
 
+function connectedChrome() {
+  return { runtime: { connect: () => {
+    let receive;
+    return {
+      onMessage: { addListener: listener => { receive = listener; } },
+      onDisconnect: { addListener: vi.fn() },
+      disconnect: vi.fn(),
+      postMessage: ({ action }) => {
+        if (action === 'checkExtension') receive({type: 'available'});
+      },
+    };
+  } } };
+}
+
+beforeEach(() => vi.stubGlobal('chrome', connectedChrome()));
+afterEach(() => vi.unstubAllGlobals());
+
+test('guide missing-extension users without creating an import, then reconnect on focus', async () => {
+  vi.stubGlobal('chrome', undefined);
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })));
+  window.history.replaceState(null, '', '/review/');
+  render(<App />);
+  expect(screen.getByLabelText('Folder path')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', {name: /Set up Google Photos/}));
+  expect(screen.getByText('Connect Google Photos')).toBeVisible();
+  expect(screen.queryByLabelText('Scan scope')).toBeNull();
+  fireEvent.click(screen.getByText('Can’t find the folder?'));
+  expect(screen.getByText('Download the extension ZIP').getAttribute('href')).toMatch(/shutterwinn-extension.zip$/);
+  fireEvent.click(screen.getByText('Check connection'));
+  expect(screen.getByText(/Extension not detected/)).toBeVisible();
+  expect(fetch.mock.calls.some(([url]) => url === '/api/cull/library')).toBe(false);
+  vi.stubGlobal('chrome', connectedChrome());
+  fireEvent.focus(window);
+  expect(await screen.findByLabelText('Scan scope')).toBeVisible();
+  expect(screen.queryByText('Connect Google Photos')).toBeNull();
+});
+
 test('Duplicate Finder uses ShutterWinn review with near-identical matching', async () => {
   const previous = global.fetch;
   global.fetch = vi.fn(async (url) => ({ ok: true, json: async () =>

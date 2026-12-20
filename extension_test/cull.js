@@ -609,6 +609,10 @@ function handleLibraryPort(port) {
 
   port.onMessage.addListener(async (message) => {
     const {action, limit, items, mediaKey, url, session, startMs, endMs, fullSize} = message || {};
+    if (action === "checkExtension") {
+      send({type: "available"});
+      return;
+    }
     if (action === "pickerConfirmed" && confirmSelection) {
       confirmSelection.resolve();
       confirmSelection = undefined;

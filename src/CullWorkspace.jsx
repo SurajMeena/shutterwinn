@@ -1,3 +1,4 @@
+import { ExtensionHint, ExtensionSetup, useExtensionStatus } from './ExtensionSetup';
 import { standalone, forgetReview, scanInBrowser, releaseImages } from './browserScan';
 import { recentPhotos } from './cullApi';
 import KeeperSample from './KeeperSample';
@@ -314,8 +315,13 @@ const GOOGLE_SCOPES = [
 const CURRENT_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = Array.from({ length: Math.max(1, CURRENT_YEAR - 2004) }, (_, index) => CURRENT_YEAR - index);
 
-function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
-  const [source, setSource] = useState(duplicates && !standalone ? 'google' : 'local');
+function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, onError }) {
+  const [source, setSource] = useState(() => {
+    const google = duplicates || new URLSearchParams(window.location.search).get('source') === 'google';
+    return google && !standalone ? 'google' : 'local';
+  });
+  const [connection, retry] = useExtensionStatus(extensionId);
+  const needsSetup = source === 'google' && connection !== 'ready';
   const [scope, setScope] = useState('select');
   const [year, setYear] = useState(CURRENT_YEAR);
   const [fromDate, setFromDate] = useState(() => localDateInput(new Date(Date.now() - 30 * 86400000)));
@@ -351,6 +357,7 @@ function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
 
   function submit(event) {
     event.preventDefault();
+    if (needsSetup) return;
     const form = new FormData(event.currentTarget);
     const directory = folder.trim().replace(/\/$/, '') || '/';
     const files = String(form.get('files') || '').split('\n').map((line) => line.trim()).filter(Boolean)
@@ -404,7 +411,8 @@ function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
               Google Photos
             </button>
           </div>
-          {standalone ? <>
+          {source === 'local' && connection === 'missing' && <ExtensionHint onSetup={() => setSource('google')} />}
+          {needsSetup ? <ExtensionSetup checking={connection === 'checking'} retry={retry} /> : standalone ? <>
             {source === 'local' ? <div>
               <input hidden style={{display:'none'}} ref={fileInput} type="file" multiple accept="image/jpeg,image/png"
                 onChange={event => setChosen(Array.from(event.target.files))} />
@@ -450,6 +458,7 @@ function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
             <p className="cull-setup-hint">{googleHint}</p>
           </div>}
         </div>
+        {!needsSetup && <>
         <details className="cull-setup-options">
           <summary>
             <CullIcon name="chevron" />
@@ -483,6 +492,7 @@ function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
           </div>
         </details>
         <button type="submit" className="btn btn--primary" disabled={busy || (standalone && source === 'local' && !chosen.length)}>{busy ? 'Preparing…' : source === 'google' ? (standalone ? 'Import recent photos' : googleSubmitLabel) : 'Analyze photos'}</button>
+        </>}
       </form>
       {batches.length > 0 && <div className="cull-history">
         <label>Saved batches <select value="" onChange={(event) => onOpen(event.target.value)}>
@@ -1035,7 +1045,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
       {importWarning && <p className="cull-import-note" role="status">{importWarning}</p>}
       <span className="sr-only" role="status">{notice}</span>
       {scanMessage && <div className="cull-import-note" role="status">{scanMessage} <button type="button" className="btn btn--outline btn--sm" onClick={() => libraryScan.current?.abort()}>Cancel</button></div>}
-      {!batch && <div hidden={!!scanMessage}><BatchSetup duplicates={duplicates} batches={batches} busy={busy} onCreate={create} onOpen={open} onError={setError} /></div>}
+      {!batch && <div hidden={!!scanMessage}><BatchSetup extensionId={extensionId} duplicates={duplicates} batches={batches} busy={busy} onCreate={create} onOpen={open} onError={setError} /></div>}
       {batch && !manifest && !error && (!result ? <p className="cull-scan-loading" role="status">Opening batch…</p>
         : result.status === 'receiving' ? <ScanProgress
           result={pickerProgress ? { ...result, stage: pickerProgress.stage || result.stage, total: pickerProgress.total,

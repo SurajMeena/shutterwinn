@@ -91,6 +91,7 @@ export default function App() {
     if (next === duplicates) return;
     const url = new URL(window.location.href);
     url.searchParams.delete('batch');
+    url.searchParams.delete('source');
     url.searchParams.set('mode', next ? 'duplicates' : 'cull');
     window.history.replaceState(null, '', url);
     setDuplicates(next);
@@ -115,7 +116,7 @@ export default function App() {
       <p><a href="https://github.com/SurajMeena/shutterwinn" target="_blank" rel="noreferrer">Source code · AGPLv3</a></p>
       <h2>Choose a source</h2>
       {standalone ? <p>Choose JPEG or PNG files, a folder, or recent photos from your signed-in Google Photos library. This experimental edition scans more slowly than the Python edition. It stores copies and review decisions in this Chrome profile. Use Forget batch to clear them. Face scoring, AI, RAW and Trash require the desktop edition.</p> : <>
-      <p>Use a local folder or select photos in Google Photos. For Google, enable the Photos Picker API, save your Desktop OAuth client as <code>code/credentials.json</code> and sign in with the same account in Chrome.</p>
+      <p>Use a local folder or select photos in Google Photos. For Google Photos, open Chrome and sign in to Google Photos and select Google Photos in ShutterWinn. Follow the setup guide if the extension is missing.</p>
       {inExtension ? <p>Start the local service with <code>bash start.sh</code> before scanning.</p> : <a className="btn btn--outline" href={`${import.meta.env.BASE_URL}shutterwinn-extension.zip`} download>Download extension</a>}
       </>}
       <h2>Compare matches</h2>

@@ -136,3 +136,34 @@ input[type=checkbox] { accent-color: var(--accent); }
 .workspace-root { flex: 1; }
 .about > h2 { font-size: 20px; margin: 28px 0 8px; }
 .about > p { line-height: 1.65; margin-bottom: 16px; color: var(--ink-soft); }
+
+.extension-hint {
+  display: flex; justify-content: space-between; gap: 4px; margin-block: -12px;
+  padding-left: 12px; border-radius: 10px; background: var(--tint); color: var(--accent);
+}
+.extension-hint button { text-align: left; font-size: 13px; font-weight: 600; min-height: 44px; }
+.extension-hint button:last-child { font-size: 20px; width: 44px; text-align: center; flex: none; }
+.extension-setup { font-size: 14px; color: var(--ink-soft); line-height: 1.5; overflow-wrap: anywhere; }
+.extension-setup h2 { font-size: 21px; letter-spacing: -.035em; color: var(--ink); margin-bottom: 4px; }
+.extension-setup p, .extension-setup [role=status] { color: var(--muted); }
+.extension-setup ol { list-style: none; counter-reset: step; margin-block: 20px; display: grid; gap: 16px; }
+.extension-setup li { position: relative; padding-left: 36px; counter-increment: step; }
+.extension-setup li::before {
+  content: counter(step); position: absolute; left: 0; top: -2px; border-radius: 50%;
+  display: grid; place-items: center; width: 25px; height: 25px;
+  background: var(--tint); color: var(--accent); font-size: 13px; font-weight: 700;
+}
+.extension-setup code { font-size: 13px; color: var(--ink); }
+.extension-address {
+  margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  background: var(--bg-2); border-radius: 9px; padding-left: 12px;
+}
+.extension-address button, .extension-setup summary {
+  cursor: pointer; color: var(--accent); font-weight: 600; min-height: 44px; line-height: 44px;
+}
+.extension-address button { padding-inline: 12px; }
+.extension-setup details { font-size: 13px; }
+.extension-setup details:not([open]) { margin-bottom: -10px; }
+.extension-setup .btn { width: 100%; }
+.extension-setup [role=status]:not(:empty) { margin-top: 10px; font-size: 13px; }
+.extension-setup [role=status] button { color: var(--accent); text-decoration: underline; }
