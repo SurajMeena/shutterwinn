@@ -18,7 +18,7 @@ from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from cull_cloud import photo_link
-from keeper_rank import PROFILE, portrait_rank, valid_number
+from keeper_rank import PROFILE, QUALITY_PROFILE, compute_quality, portrait_rank, quality_rank, valid_number
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "work"
@@ -30,7 +30,7 @@ LIMIT = 500
 ACTIVE = {}
 LOCK = threading.RLock()
 ID = re.compile(r"[0-9a-f]{32}")
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 BURST_PHASH_MAX_DISTANCE = 12
 ZOOM_CAPTURE_WINDOW = 8
 
@@ -143,6 +143,7 @@ def inspect(batch, path, cloud):
         "size": native, "previewSize": list(image.size), "previewKind": preview_kind,
         "capture": cloud.get("date", "") if cloud else exif[0], "camera": exif[1],
         "phash": str(imagehash.phash(quick)), "focus": round(focus, 3), "clipping": round(clipping, 4),
+        "quality": compute_quality(image),
         "ext": path.suffix.lower(),
     }
     if stamp != fingerprint(path):
@@ -513,7 +514,9 @@ def rank_keepers(units, groups, face_status, report, *, profile=None):
     report("suggest", faceAnalysis=face_status, done=0, total=total)
     for done, group in enumerate(groups, 1):
         members = [by_id[key] for key in group["members"]]
-        if (face_status and group["type"] in {"User-supplied sets", "Near duplicates"}
+        if group["type"] == "Exact byte matches":
+            members = ordered(members)
+        elif (face_status and group["type"] in {"User-supplied sets", "Near duplicates"}
                 and all(unit["files"][0].get("facet", {}).keys() >= {"sharpness", "exposure"} for unit in members)):
             def facet_rank(unit):
                 scores = unit["files"][0]["facet"]
@@ -523,7 +526,13 @@ def rank_keepers(units, groups, face_status, report, *, profile=None):
             group["keeperRanking"] = "facet"
             group["reason"] += " Local Facet sharpness and exposure inform the ranking."
         else:
-            members = ordered(members)
+            ranked, evidence = quality_rank(members)
+            if ranked is not None:
+                members = ranked
+                group["keeperRanking"] = QUALITY_PROFILE
+                group["keeperEvidence"] = evidence
+            else:
+                members = ordered(members)
         if profile == PROFILE and face_status and group["type"] in {"Similar groups", "Near duplicates", "User-supplied sets"}:
             members, evidence = portrait_rank(members)
             if evidence:
@@ -811,6 +820,7 @@ def agent_packet(batch, selection):
             packet.write(batch / "previews" / f"{unit['primary']}.jpg", frame)
             facts.append({"frame": frame, "nativeSize": file["size"],
                           "estimatedDetail": file["focus"], "clippedFraction": file["clipping"],
+                          **({"qualityMetrics": file["quality"]} if "quality" in file else {}),
                           "preview": file["previewKind"]})
         packet.writestr("frames.json", json.dumps(facts, indent=2))
     return output.getvalue()

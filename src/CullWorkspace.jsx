@@ -55,6 +55,81 @@ const PORTRAIT_REASONS = {
   framing: 'more room around the faces',
 };
 
+const percent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const reasonList = new Intl.ListFormat(undefined, { style: 'long', type: 'conjunction' });
+
+function validQuality(photo) {
+  const q = photo?.quality;
+  return q && q.version >= 2 && ['sharpness', 'sharpnessCenter', 'noise', 'shadowClip', 'highlightClip', 'dynamicRange']
+    .every((key) => Number.isFinite(q[key])) && photo.size?.length === 2;
+}
+
+function compareQualityJS(photo, alternative) {
+  const wq = photo.quality;
+  const oq = alternative.quality;
+  const wnf = 1 + 0.5 * Math.max(0, wq.noise - 1) ** 2;
+  const onf = 1 + 0.5 * Math.max(0, oq.noise - 1) ** 2;
+  const score = (file, nf) => {
+    const q = file.quality;
+    const sharp = Math.log1p(0.55 * (q.sharpnessCenter / nf) + 0.45 * (q.sharpness / nf));
+    const res = Math.log1p((file.size[0] * file.size[1]) / 1000000);
+    const clip = Math.min(1, 2.5 * Math.max(0, q.highlightClip - 0.01) + 1.5 * Math.max(0, q.shadowClip - 0.03));
+    return 0.45 * sharp + 0.22 * res + 0.20 * (-clip + 0.002 * Math.min(200, q.dynamicRange)) + 0.13 * -Math.max(0, q.noise - 0.8);
+  };
+  const delta = score(photo, wnf) - score(alternative, onf);
+  const margin = Math.abs(delta) < 0.01 ? 'tied' : Math.abs(delta) < 0.06 ? 'slight' : 'clear';
+  const reasons = [];
+  const wc = wq.sharpnessCenter / wnf;
+  const oc = oq.sharpnessCenter / onf;
+  const wa = wq.sharpness / wnf;
+  const oa = oq.sharpness / onf;
+  const centerRatio = oc > 0 ? (wc - oc) / oc : wc > 0 ? 1 : 0;
+  const allRatio = oa > 0 ? (wa - oa) / oa : wa > 0 ? 1 : 0;
+  const useCenter = Math.abs(centerRatio) >= Math.abs(allRatio) && Math.abs(centerRatio) >= 0.05;
+  const ratio = useCenter ? centerRatio : allRatio;
+  const label = useCenter ? 'center detail' : 'overall sharpness';
+  if (ratio >= 0.05) reasons.push({ key: 'sharpness', better: true, summary: `${Math.min(999, Math.round(ratio * 100))}% sharper ${label}` });
+  else if (ratio <= -0.05) reasons.push({ key: 'sharpness', better: false, summary: `${Math.min(99, Math.round(-ratio * 100))}% softer ${label}` });
+  const hiDiff = oq.highlightClip - wq.highlightClip;
+  if (hiDiff >= 0.015) reasons.push({ key: 'clipping', better: true, summary: `less highlight clipping (${percent.format(wq.highlightClip * 100)}% vs ${percent.format(oq.highlightClip * 100)}%)` });
+  else if (hiDiff <= -0.015) reasons.push({ key: 'clipping', better: false, summary: `more highlight clipping (${percent.format(wq.highlightClip * 100)}% vs ${percent.format(oq.highlightClip * 100)}%)` });
+  const shDiff = oq.shadowClip - wq.shadowClip;
+  if (shDiff >= 0.03) reasons.push({ key: 'clipping', better: true, summary: `less shadow clipping (${percent.format(wq.shadowClip * 100)}% vs ${percent.format(oq.shadowClip * 100)}%)` });
+  else if (shDiff <= -0.03) reasons.push({ key: 'clipping', better: false, summary: `more shadow clipping (${percent.format(wq.shadowClip * 100)}% vs ${percent.format(oq.shadowClip * 100)}%)` });
+  const wPx = photo.size[0] * photo.size[1];
+  const oPx = alternative.size[0] * alternative.size[1];
+  if (oPx > 0) {
+    const pxRatio = (wPx - oPx) / oPx;
+    if (pxRatio >= 0.15) reasons.push({ key: 'resolution', better: true, summary: `higher resolution (${resolution.format(wPx / 1000000)} vs ${resolution.format(oPx / 1000000)} MP)` });
+    else if (pxRatio <= -0.15) reasons.push({ key: 'resolution', better: false, summary: `lower resolution (${resolution.format(wPx / 1000000)} vs ${resolution.format(oPx / 1000000)} MP)` });
+  }
+  const noiseDiff = oq.noise - wq.noise;
+  if (Math.max(wq.noise, oq.noise) >= 1.2 && Math.abs(noiseDiff) >= 0.5) {
+    reasons.push(noiseDiff > 0
+      ? { key: 'noise', better: true, summary: `cleaner, less noise (${detailScore.format(wq.noise)} vs ${detailScore.format(oq.noise)})` }
+      : { key: 'noise', better: false, summary: `noisier (${detailScore.format(wq.noise)} vs ${detailScore.format(oq.noise)})` });
+  }
+  return { margin, reasons };
+}
+
+function formatQualityEvidence(margin, reasons, name) {
+  const wins = reasons.filter((item) => item.better).map((item) => item.summary).slice(0, 3);
+  const tradeoffs = reasons.filter((item) => !item.better).map((item) => item.summary).slice(0, 2);
+  if (margin === 'tied' && !wins.length && !tradeoffs.length) {
+    return `Virtually tied with ${name} on sharpness, exposure, resolution, and noise — compare side by side.`;
+  }
+  const lead = margin === 'tied'
+    ? `Virtually tied with ${name} (close call)`
+    : margin === 'slight'
+      ? `Slightly ahead of ${name} (close call)`
+      : `Ahead of ${name}`;
+  const parts = [];
+  if (wins.length) parts.push(`${lead}: ${reasonList.format(wins)}`);
+  else parts.push(lead);
+  const tail = tradeoffs.length ? `; trade-off: ${reasonList.format(tradeoffs)}` : '';
+  return `${parts.join('')}${tail}.`;
+}
+
 function explainKeeper(group, photo, alternative) {
   if (group.type === 'Exact byte matches') {
     return 'The files in this group have identical bytes. The suggested copy has the same image quality as the others.';
@@ -86,21 +161,49 @@ function explainKeeper(group, photo, alternative) {
       : `A higher exposure score than ${name}, with the same estimated sharpness.`;
   }
 
+  if (validQuality(photo) && validQuality(alternative)) {
+    const { margin, reasons } = compareQualityJS(photo, alternative);
+    return formatQualityEvidence(margin, reasons, name);
+  }
+
   if (![photo.focus, alternative.focus].every(Number.isFinite)) {
     return 'The image detail measurements for this comparison are unavailable.';
-  }
-  if (photo.focus > alternative.focus) {
-    return `More estimated image detail than ${name} (${detailScore.format(photo.focus)} vs ${detailScore.format(alternative.focus)}).`;
   }
   const [width, height] = photo.size || [];
   const [otherWidth, otherHeight] = alternative.size || [];
   const pixels = width * height;
   const otherPixels = otherWidth * otherHeight;
+  const notes = [];
+  if (Number.isFinite(pixels) && Number.isFinite(otherPixels) && otherPixels > 0) {
+    const pxRatio = (pixels - otherPixels) / otherPixels;
+    if (Math.abs(pxRatio) >= 0.15) {
+      const size = resolution.format(pixels / 1000000);
+      const otherSize = resolution.format(otherPixels / 1000000);
+      notes.push(pxRatio > 0 ? `higher resolution (${size} vs ${otherSize} MP)` : `lower resolution (${size} vs ${otherSize} MP)`);
+    }
+  }
+  if (Number.isFinite(photo.clipping) && Number.isFinite(alternative.clipping)) {
+    const clipDiff = alternative.clipping - photo.clipping;
+    if (Math.abs(clipDiff) >= 0.02) {
+      notes.push(clipDiff > 0
+        ? `less clipping (${percent.format(photo.clipping * 100)}% vs ${percent.format(alternative.clipping * 100)}%)`
+        : `more clipping (${percent.format(photo.clipping * 100)}% vs ${percent.format(alternative.clipping * 100)}%)`);
+    }
+  }
+  const suffix = notes.length ? `; ${reasonList.format(notes)}` : '';
+  if (photo.focus > alternative.focus) {
+    const pct = alternative.focus > 0 ? Math.round(((photo.focus - alternative.focus) / alternative.focus) * 100) : null;
+    if (pct !== null && pct < 5) {
+      return `Nearly tied on edge sharpness with ${name} (+${pct}%)${suffix} — compare side by side.`;
+    }
+    const gap = pct !== null ? `+${pct}% ` : '';
+    return `Higher edge sharpness than ${name} (${gap}edge score: ${detailScore.format(photo.focus)} vs ${detailScore.format(alternative.focus)})${suffix}.`;
+  }
   if (photo.focus === alternative.focus && pixels > otherPixels) {
     const size = resolution.format(pixels / 1000000);
     const otherSize = resolution.format(otherPixels / 1000000);
     const comparison = size === otherSize ? `${width} × ${height} vs ${otherWidth} × ${otherHeight}` : `${size} vs ${otherSize} MP`;
-    return `Similar estimated detail to ${name}, with higher resolution (${comparison}).`;
+    return `Tied on edge sharpness with ${name}, with higher resolution (${comparison}).`;
   }
   if (photo.focus === alternative.focus && pixels === otherPixels) return tied;
   return 'Suggested based on the saved review order.';
@@ -789,11 +892,14 @@ export default function CullWorkspace({ extensionId, duplicates }) {
   function keeperReason(id) {
     if (!suggested.has(id)) return '';
     const evidence = group.keeperEvidence;
-    const reference = evidence?.winner === id && units.get(evidence.relativeTo);
-    if (reference) {
+    if (evidence?.winner === id && Array.isArray(evidence.signals)) {
+      const reference = units.get(evidence.relativeTo);
       const reasons = evidence.signals.map((signal) => PORTRAIT_REASONS[signal]).filter(Boolean);
-      const detail = new Intl.ListFormat(undefined, { style: 'long', type: 'conjunction' }).format(reasons);
-      if (detail) return `Selected for ${detail} compared with ${primary(reference).name}.`;
+      const detail = reasonList.format(reasons);
+      if (reference && detail) return `Selected for ${detail} compared with ${primary(reference).name}.`;
+    }
+    if (evidence?.ranking === 'quality-v2' && evidence.winner === id && alternative && evidence.relativeTo === nextAvailable?.id && Array.isArray(evidence.reasons)) {
+      return formatQualityEvidence(evidence.margin, evidence.reasons, alternative.name);
     }
     return explainKeeper(group, primary(units.get(id)), alternative);
   }

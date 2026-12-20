@@ -201,3 +201,48 @@ test.each(['AI suggestions', 'Same scene suggestions', 'Grouped by you'])(
     }
   },
 );
+
+test('quality-v2 keeper explanation shows specific signals and trade-offs', async () => {
+  const previousFetch = global.fetch;
+  const batch = 'c'.repeat(32);
+  window.history.replaceState(null, '', `/review/?batch=${batch}`);
+  const units = [
+    {
+      id: 'winner', primary: 'winner', files: [{
+        id: 'winner', name: 'winner.jpg', size: [3000, 2000], bytes: 2400000, previewKind: 'Decoded image', clipping: 0.01, focus: 20,
+        quality: { version: 2, sharpness: 140, sharpnessCenter: 180, noise: 0.5, shadowClip: 0.01, highlightClip: 0.005, meanLuma: 120, dynamicRange: 190 },
+      }],
+    },
+    {
+      id: 'other', primary: 'other', files: [{
+        id: 'other', name: 'other.jpg', size: [4000, 3000], bytes: 3200000, previewKind: 'Decoded image', clipping: 0.08, focus: 14,
+        quality: { version: 2, sharpness: 90, sharpnessCenter: 95, noise: 2.6, shadowClip: 0.01, highlightClip: 0.07, meanLuma: 165, dynamicRange: 150 },
+      }],
+    },
+  ];
+  const manifest = {
+    units, source: 'local', fileCount: 2, skipped: [],
+    groups: [{
+      id: 'g1', type: 'Similar groups', members: ['winner', 'other'], reason: 'Matched pair.',
+      keeperRanking: 'quality-v2',
+      keeperEvidence: {
+        ranking: 'quality-v2', winner: 'winner', relativeTo: 'other', margin: 'clear',
+        reasons: [
+          { key: 'sharpness', better: true, summary: '89% sharper center detail' },
+          { key: 'clipping', better: true, summary: 'less highlight clipping (0.5% vs 7.0%)' },
+          { key: 'resolution', better: false, summary: 'lower resolution (6 vs 12 MP)' },
+        ],
+      },
+    }],
+  };
+  global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ manifest, decisions: { version: 0, choices: {}, counts: {}, defaultCount: 1 } }) }));
+  try {
+    render(<App />);
+    fireEvent.click(await screen.findByText('Suggested keeper'));
+    expect(screen.getByText(/89% sharper center detail/i)).toBeVisible();
+    expect(screen.getByText(/trade-off: lower resolution \(6 vs 12 MP\)/i)).toBeVisible();
+  } finally {
+    global.fetch = previousFetch;
+    window.history.replaceState(null, '', '/');
+  }
+});
