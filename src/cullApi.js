@@ -115,7 +115,16 @@ export async function uploadPickerImage(batch, item, parts, signal) {
   return response.json();
 }
 
-export async function startPickerImport(options, extensionId, { signal, onBatch, onProgress }) {
+function localDayBounds(startDate, endDate) {
+  const [sy, sm, sd] = startDate.split('-').map(Number);
+  const [ey, em, ed] = endDate.split('-').map(Number);
+  return {
+    startMs: new Date(sy, sm - 1, sd, 0, 0, 0, 0).getTime(),
+    endMs: new Date(ey, em - 1, ed, 23, 59, 59, 999).getTime(),
+  };
+}
+
+async function runLibraryImport(created, initial, extensionId, { signal, onBatch, onProgress }) {
   const transfers = new Map();
   const issues = new Map();
   const controller = new AbortController();
@@ -123,6 +132,7 @@ export async function startPickerImport(options, extensionId, { signal, onBatch,
   let total = 0;
   let imported = 0;
   let skipped = 0;
+  let stage;
   let batch;
 
   function recordIssue(reason, count = 1) {
@@ -130,24 +140,29 @@ export async function startPickerImport(options, extensionId, { signal, onBatch,
     issues.set(reason, (issues.get(reason) || 0) + count);
   }
 
-  function reportProgress() {
-    onProgress({ total, imported, skipped });
+  function reportProgress(extra = {}) {
+    onProgress({ total, imported, skipped, ...(stage && { stage }), ...extra });
   }
 
   try {
-    importSignal.throwIfAborted();
-    const created = await json('/api/cull/library-picker', options);
     batch = created.id;
     importSignal.throwIfAborted();
     await onBatch(batch);
     const port = openLibraryPort(extensionId);
-    const initial = { action: 'scanPickerImages', url: created.url, session: created.session };
     const scan = await libraryMessages(port, initial, async (message, send) => {
       if (message.type === 'pickerSelection') {
         total = message.keys.length;
+        stage = 'download';
         await json(cullEndpoint(batch, '/library-selection'), { keys: message.keys });
         reportProgress();
         send({ action: 'pickerConfirmed' });
+      } else if (message.type === 'scanListing') {
+        stage = 'listing';
+        reportProgress({ found: message.found, total: message.limit });
+      } else if (message.type === 'scanMatched') {
+        total = message.count;
+        stage = 'download';
+        reportProgress();
       } else if (message.type === 'pickerSkipped') {
         recordIssue(message.reason);
         reportProgress();
@@ -185,6 +200,44 @@ export async function startPickerImport(options, extensionId, { signal, onBatch,
     if (batch) await json(cullEndpoint(batch, '/library-finish'), { cancel: true }).catch(() => {});
     throw failure;
   }
+}
+
+export async function startLibraryImport(options, extensionId, callbacks) {
+  const { signal } = callbacks;
+  signal.throwIfAborted();
+  const scope = options.scope || 'select';
+  const limit = 500;
+  const payload = {
+    rankOnly: options.rankOnly,
+    similarity: options.similarity,
+    aiReview: options.aiReview,
+    aiModel: options.aiModel,
+    scope,
+    limit,
+    ...(scope === 'year' && { year: options.year }),
+    ...(scope === 'range' && { from: options.from, to: options.to }),
+  };
+  let initial;
+  if (scope === 'select') {
+    initial = { action: 'selectInPage', limit };
+  } else if (scope === 'year') {
+    const { startMs, endMs } = localDayBounds(`${options.year}-01-01`, `${options.year}-12-31`);
+    initial = { action: 'scanLibrary', limit, fullSize: true, startMs, endMs };
+  } else if (scope === 'range') {
+    const { startMs, endMs } = localDayBounds(options.from, options.to);
+    initial = { action: 'scanLibrary', limit, fullSize: true, startMs, endMs };
+  } else {
+    initial = { action: 'scanLibrary', limit, fullSize: true };
+  }
+  const created = await json('/api/cull/library', payload);
+  return runLibraryImport(created, initial, extensionId, callbacks);
+}
+
+export async function startPickerImport(options, extensionId, callbacks) {
+  callbacks.signal.throwIfAborted();
+  const created = await json('/api/cull/library-picker', options);
+  const initial = { action: 'scanPickerImages', url: created.url, session: created.session };
+  return runLibraryImport(created, initial, extensionId, callbacks);
 }
 
 export function canRetryTrash(entry) {

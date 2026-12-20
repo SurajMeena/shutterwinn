@@ -24,19 +24,18 @@ The [standalone extension](STANDALONE.md) runs without a local server. Scans are
 
 ## Google Photos (optional, experimental)
 
-The maintainer has verified that Google Photos works with a live account using the Python server and bundled Chrome extension. The integration remains experimental because it relies on undocumented Google Photos behavior.
+No Google Cloud project, OAuth setup, or `credentials.json` is required. Google Photos works through your signed-in Chrome session and the bundled extension. The integration remains experimental because it relies on undocumented Google Photos web behavior.
 
-```sh
-python3 -m venv code/.venv
-code/.venv/bin/python -m pip install -r code/requirements-picker.txt
-```
+1. In Chrome, open `chrome://extensions`, enable Developer mode and load the `extension_test` directory unpacked. Remove any old Google Photos Deleter installation first.
+2. Open the **ShutterWinn** extension popup and choose **Enable Google Photos access** if prompted. Make sure you are signed in to `photos.google.com` in the same Chrome profile.
+3. Choose **Google Photos** in either workspace and pick a **Scan scope**:
+   - **Select photos** *(default)* — opens your signed-in Google Photos tab with a floating ShutterWinn bar. Check photos in your timeline, an album, or search, then click **Import**.
+   - **Full library** — scans up to 500 of your most recent photos.
+   - **By year** — scans up to 500 photos from a chosen year.
+   - **Date range** — scans up to 500 photos within a chosen date range.
+4. Review the imported full-size photos. Confirm the account and every proposed discard before using Trash. Back up important originals first.
 
-1. Enable Google Photos Picker API in your Google Cloud project. Create a Desktop app OAuth client and save its JSON as `code/credentials.json`. Add your account as a test user if required.
-2. In Chrome, open `chrome://extensions`, enable Developer mode and load the `extension_test` directory unpacked. Remove any old Google Photos Deleter installation first.
-3. Choose **Google Photos** in either workspace. Sign in when prompted and pick photos from the account open in Chrome.
-4. Review the imported photos. Confirm the account and every proposed discard before using Trash. Back up important originals first.
-
-The extension reads the Picker selection and uses the signed-in Google Photos web interface for full-size imports and Trash. These operations depend on undocumented Google behavior and can stop working. The extension accepts connections only from the local review origins. Never share the login token, client JSON, working directory, or an archive of your whole checkout.
+The extension reads your signed-in Google Photos web session for selection, scoped listing, full-size imports, and Trash. These operations depend on undocumented Google behavior and can stop working. The extension accepts connections only from the local review origins. Never share your working directory or an archive of your whole checkout.
 
 ## Development
 

@@ -1,6 +1,6 @@
 # Photo culling
 
-Run `./start.sh` from the ShutterWinn folder and open <http://127.0.0.1:8765/review/>. Choose **Local folder** or **Google Photos**. To order a set you already picked by estimated sharpness and resolution, choose **Scan options → Scan mode → Sort by quality**. The **Duplicate Finder** tab uses the same local Google OAuth setup.
+Run `./start.sh` from the ShutterWinn folder and open <http://127.0.0.1:8765/review/>. Choose **Local folder** or **Google Photos**. To order a set you already picked by estimated sharpness and resolution, choose **Scan options → Scan mode → Sort by quality**. **Duplicate Finder** uses the same review queue and starts with near-identical matching.
 
 Saved review decisions, previews, and Picker downloads live under `work/culling/`. Local source photos remain in the folder you selected. Open earlier reviews from **Saved batches**.
 
@@ -22,7 +22,7 @@ Select **Near-identical**, **Similar shots**, or **Same scene** before scanning.
 
 ## Google Photos Trash
 
-Load the unpacked `extension_test` extension from `chrome://extensions`, or click **Reload** if it is installed. Choose **Google Photos**, select up to 500 photos in Google's Picker, and click **Done**. ShutterWinn downloads up to four full-size images at a time and tracks their library IDs for Trash. Follow the import and scan progress in the local app.
+Load the unpacked `extension_test` extension from `chrome://extensions`, or click **Reload** if it is installed. Choose **Google Photos** and pick a **Scan scope**: **Select photos** *(default)* opens your signed-in Google Photos tab with a floating bar where you check photos in your timeline, an album, or search and click **Import**; **Full library**, **By year**, and **Date range** scan up to 500 matching photos. ShutterWinn downloads up to four full-size images at a time and tracks their library IDs for Trash. Follow the import and scan progress in the local app.
 
 Mark your discards, open **Review Google Photos Trash**, and choose **Move selected to Trash**. The extension uses the saved IDs and verifies the account used for the import. Restore moved photos from Google Photos Trash. Older Picker batches without saved library IDs remain available for review and export.
 

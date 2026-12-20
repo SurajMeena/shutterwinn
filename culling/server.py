@@ -151,8 +151,11 @@ class Handler(BaseHTTPRequestHandler):
                     manifest = cull.read(batch / "manifest.json", {})
                     progress = cull.read(batch / "progress.json", {})
                     folder = source.get("folder")
+                    scope = source.get("scope")
                     label = (Path(folder).name or folder) if folder else source.get("run") or (
-                        "Google Photos" if source.get("libraryPicker") else
+                        "Google Photos" if (source.get("libraryPicker") or scope == "select") else
+                        f"Google Photos · {source['year']}" if scope == "year" and source.get("year") else
+                        f"Google Photos · {source['from']} – {source['to']}" if scope == "range" and source.get("from") else
                         "Google Photos library" if source.get("type") == "library" else "Google Photos Picker")
                     created = manifest.get("created") or datetime.fromtimestamp(source_path.stat().st_mtime).astimezone().isoformat()
                     rows.append({"id": batch.name, "label": label, "created": created,

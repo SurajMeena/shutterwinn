@@ -12,9 +12,17 @@ test('Duplicate Finder uses ShutterWinn review with near-identical matching', as
     expect(screen.getByRole('button', { name: 'Google Photos' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByText('Scan options'));
     expect(screen.getByLabelText('Scan mode')).toHaveValue('near-identical');
-    fireEvent.click(screen.getByRole('button', { name: 'Choose Google Photos' }));
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/cull/library-picker',
-      expect.objectContaining({ method: 'POST', body: expect.stringContaining('"similarity":"near-identical"') })));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Google Photos' }));
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/cull/library',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"scope":"select"'),
+      })));
+    expect(global.fetch).toHaveBeenCalledWith('/api/cull/library',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"similarity":"near-identical"'),
+      }));
   } finally {
     global.fetch = previous;
   }
@@ -39,7 +47,15 @@ test('collapsed scan options still apply when starting a local batch', async () 
     fireEvent.click(sample);
     expect(sample).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Google Photos' }));
-    expect(screen.getByRole('button', { name: 'Choose Google Photos' })).toBeVisible();
+    expect(screen.getByLabelText('Scan scope')).toHaveValue('select');
+    expect(screen.getByRole('button', { name: 'Open Google Photos' })).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Scan scope'), { target: { value: 'full' } });
+    expect(screen.getByRole('button', { name: 'Scan full library' })).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Scan scope'), { target: { value: 'year' } });
+    expect(screen.getByLabelText('Year')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Scan scope'), { target: { value: 'range' } });
+    expect(screen.getByLabelText('From')).toBeVisible();
+    expect(screen.getByLabelText('To')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Local folder' }));
     const scanOptions = await screen.findByText('Scan options');
     await screen.findByText('Same scene · Local AI');

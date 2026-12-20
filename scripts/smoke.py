@@ -63,6 +63,9 @@ with tempfile.TemporaryDirectory() as tmp:
             except ConnectionRefusedError:
                 time.sleep(.2)
         assert b"/review/assets/" in request(38765, "/review/")
+        cloud = request(38765, "/api/cull/library", 201, {"scope": "select", "similarity": "near-identical"})
+        request(38765, f"/api/cull/{cloud['id']}/library-selection", 200, {"keys": ["AF1QipSMOKE1"]})
+        request(38765, f"/api/cull/{cloud['id']}/library-finish", 202, {"cancel": True})
         if (root / "code/.venv/bin/python").is_file():
             error = request(38765, "/api/cull/library-picker", 400, {})
             assert "credentials.json" in error["error"], error

@@ -37,15 +37,31 @@ def start(body, *, picker=False):
     import cull
     from cull_presets import options
 
-    limit = body.get("limit")
+    limit = body.get("limit", cull.LIMIT)
     if type(limit) is not int or not 1 <= limit <= cull.LIMIT:
         raise ValueError(f"Choose between 1 and {cull.LIMIT} Google Photos images.")
+    scope = body.get("scope") or ("select" if picker else "full")
+    if scope not in {"select", "full", "year", "range"}:
+        raise ValueError("Choose a valid Google Photos scan scope.")
+    extra = {"scope": scope}
+    if scope == "year":
+        year = body.get("year")
+        if type(year) is not int or not 1900 <= year <= 2100:
+            raise ValueError("Choose a valid year between 1900 and 2100.")
+        extra["year"] = year
+    elif scope == "range":
+        start_date, end_date = body.get("from"), body.get("to")
+        if (not isinstance(start_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", start_date)
+                or not isinstance(end_date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", end_date)
+                or start_date > end_date):
+            raise ValueError("Choose a valid date range.")
+        extra.update({"from": start_date, "to": end_date})
     batch = cull.create_batch({"type": "library", "limit": limit, "libraryPicker": picker, "rankOnly": body.get("rankOnly") is True,
-                               **options(body), "aiModel": body.get("aiModel", "")})
+                               **extra, **options(body), "aiModel": body.get("aiModel", "")})
     run = batch / "library-media"
     (run / "photos").mkdir(mode=0o700, parents=True)
     cull.write(batch / "progress.json", {
-        "status": "receiving", "stage": "selection" if picker else "download", "done": 0, "total": limit,
+        "status": "receiving", "stage": "selection" if (picker or scope == "select") else "download", "done": 0, "total": limit,
         "rankOnly": body.get("rankOnly") is True,
     })
     return {"id": batch.name}
@@ -63,20 +79,24 @@ def media_metadata(body):
     return item
 
 
-def check_import(batch, item, picker):
+def check_import(batch, item, picker=None):
     import cull
 
     source = cull.read(batch / "source.json")
     progress = cull.read(batch / "progress.json", {})
-    if (source["type"] != "library" or bool(source.get("libraryPicker")) != picker
-            or progress.get("status") != "receiving"):
+    if source["type"] != "library" or progress.get("status") != "receiving":
         raise ValueError("This library import has ended.")
-    if picker and item["mediaKey"] not in cull.read(batch / "picker-keys.json", []):
+    if picker is not None and bool(source.get("libraryPicker")) != picker:
+        raise ValueError("This library import has ended.")
+    allowed_keys = cull.read(batch / "picker-keys.json")
+    if allowed_keys is not None and item["mediaKey"] not in allowed_keys:
+        raise ValueError("This item was not in the confirmed Google Photos selection.")
+    if picker and allowed_keys is None:
         raise ValueError("This item was not in the confirmed Picker selection.")
     return source, progress
 
 
-def store_media(batch, item, suffix, write_file, *, picker=False):
+def store_media(batch, item, suffix, write_file, *, picker=None):
     import cull
 
     with cull.LOCK:
@@ -130,7 +150,7 @@ def receive_original(batch, body, stream, size):
     if dimensions is not None and (not isinstance(dimensions, list) or len(dimensions) != 2
                                    or any(type(value) is not int or value < 1 for value in dimensions)):
         raise ValueError("Invalid Google Photos image dimensions.")
-    check_import(batch, item, True)
+    check_import(batch, item)
     if not 0 < size <= MAX_FULL_SIZE_IMAGE:
         raise ValueError("Expected a Google Photos image of up to 100 MB.")
 
@@ -156,7 +176,7 @@ def receive_original(batch, body, stream, size):
         except (OSError, Image.DecompressionBombError):
             return {"skipped": "Image could not be decoded"}
         # The import may have been cancelled during the upload.
-        return store_media(batch, item, suffix, temporary.replace, picker=True)
+        return store_media(batch, item, suffix, temporary.replace)
 
 
 def finish(batch, body):

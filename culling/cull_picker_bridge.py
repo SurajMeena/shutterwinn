@@ -60,17 +60,21 @@ def confirm_library(batch, body):
         session = cull.read(batch / "picker.json")
         source = cull.read(batch / "source.json")
         progress = cull.read(batch / "progress.json")
-        if not session or not source.get("libraryPicker") or progress.get("status") != "receiving":
-            raise ValueError("This Picker import has ended.")
+        is_picker = bool(source.get("libraryPicker"))
+        if is_picker:
+            if not session or progress.get("status") != "receiving":
+                raise ValueError("This Picker import has ended.")
+        elif source.get("type") != "library" or source.get("scope") != "select" or progress.get("status") != "receiving":
+            raise ValueError("This Google Photos import has ended.")
         if not cull.read(batch / "picker-keys.json"):
             cull.write(batch / "progress.json", {**progress, "stage": "listing", "total": len(keys)})
-    if picker_call("selected", session=session["id"])["count"] != len(keys):
+    if is_picker and picker_call("selected", session=session["id"])["count"] != len(keys):
         raise ValueError("The completed Picker selection differs from the captured library IDs.")
     with cull.LOCK:
         progress = cull.read(batch / "progress.json")
         previous = cull.read(batch / "picker-keys.json")
         if progress.get("status") != "receiving" or (previous is not None and previous != keys):
-            raise ValueError("This Picker import no longer matches the selected library IDs.")
+            raise ValueError("This Google Photos import no longer matches the selected library IDs.")
         cull.write(batch / "picker-keys.json", keys)
         cull.write(batch / "progress.json", {**progress, "stage": "download", "total": len(keys)})
     return {"ok": True}

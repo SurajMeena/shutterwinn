@@ -12,9 +12,26 @@
 .cull-main label { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
 .cull-main :is(input:not([type=checkbox]), select, textarea) {
   display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line-2);
-  border-radius: var(--r-sm); background: var(--card); color: var(--ink);
+  border-radius: var(--r-sm); background-color: var(--card); color: var(--ink);
   font: inherit; font-weight: 400; min-width: 0;
 }
+.cull-main :is(select) {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 44px;
+  line-height: 20px;
+  padding-block: 11px;
+  padding-inline: 12px 34px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23889690' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+}
+.cull-main select::picker-icon { display: none; }
 .cull-main .cull-check { display: flex; align-items: center; gap: 5px; }
 .cull-inline > input { flex: 1; }
 .cull-main--setup .cull-page-head h1 { font-size: clamp(24px, 3vw, 30px); }
@@ -54,6 +71,10 @@
 .cull-setup-settings, .cull-setup-file-options { padding-top: 12px; border-top: 1px solid var(--line); }
 .cull-setup-settings .cull-check { min-height: 24px; gap: 8px; }
 .cull-setup-hint { margin: -8px 0 0; color: var(--muted); font-size: 12px; }
+.cull-google-scope { display: grid; gap: 10px; }
+.cull-google-scope .cull-setup-hint { margin: -2px 0 0; }
+.cull-scope-row { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 10px; }
+.cull-date-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cull-history { margin-top: 20px; }
 @media (max-width: 420px) {
   .cull-setup-form { padding: 12px; }

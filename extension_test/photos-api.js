@@ -57,10 +57,25 @@ async function googlePhotosLibrary(action, options) {
   if (action === "page") {
     const [rows, cursor] = await rpc("lcxiM", [options.cursor, null, 100, null, 1, 1]);
     if (rows != null && !Array.isArray(rows)) throw new Error("Unknown Google Photos timeline response");
-    const items = (rows || []).filter((row) => Array.isArray(row) &&
-      typeof row[0] === "string" && typeof row[3] === "string" && row[3] &&
-      typeof row[1]?.[0] === "string" && !row.at(-1)?.[76647426] &&
-      !row[7]?.some?.((flag) => flag?.includes?.(27)));
+    const hasStart = Number.isFinite(options.startMs);
+    const hasEnd = Number.isFinite(options.endMs);
+    let oldestMs = Infinity;
+    for (const row of rows || []) {
+      if (Array.isArray(row) && Number.isFinite(row[2]) && row[2] < oldestMs) oldestMs = row[2];
+    }
+    const items = (rows || []).filter((row) => {
+      if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[3] !== "string" || !row[3] ||
+          typeof row[1]?.[0] !== "string" || row.at(-1)?.[76647426] ||
+          row[7]?.some?.((flag) => flag?.includes?.(27))) {
+        return false;
+      }
+      if (hasStart || hasEnd) {
+        if (!Number.isFinite(row[2])) return false;
+        if (hasStart && row[2] < options.startMs) return false;
+        if (hasEnd && row[2] > options.endMs) return false;
+      }
+      return true;
+    });
     const names = new Map();
     if (items.length) {
       const fields = Array(35).fill(null);
@@ -77,6 +92,7 @@ async function googlePhotosLibrary(action, options) {
     }
     return {
       account, cursor: typeof cursor === "string" && cursor ? cursor : null,
+      oldestMs: Number.isFinite(oldestMs) ? oldestMs : null,
       items: items.map((row) => ({
         mediaKey: row[0], dedupKey: row[3], url: row[1][0],
         name: (names.get(row[0]) || `Google Photos · ${row[0].slice(-8)}`).slice(0, 255),
@@ -85,9 +101,13 @@ async function googlePhotosLibrary(action, options) {
     };
   }
 
-  if (action === "pickerItem") {
-    const picker = /^\/(?:u\/\d+\/)?integration\/picker\/session\/([A-Za-z0-9_-]+)\/?$/.exec(path);
-    if (!picker || picker[1] !== options.session) return {error: "The Google Photos Picker session changed."};
+  if (action === "pickerItem" || action === "libraryItem") {
+    if (action === "pickerItem") {
+      const picker = /^\/(?:u\/\d+\/)?integration\/picker\/session\/([A-Za-z0-9_-]+)\/?$/.exec(path);
+      if (!picker || picker[1] !== options.session) return {error: "The Google Photos Picker session changed."};
+    } else if (/^\/(?:u\/\d+\/)?integration\//.test(path)) {
+      return {error: "Open your Google Photos library to import selected photos."};
+    }
     const key = options.mediaKey;
     const data = await rpc("VrseUb", [key, null, null, null, null]);
     const photo = data[0];

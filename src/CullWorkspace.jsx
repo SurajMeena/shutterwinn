@@ -6,7 +6,7 @@ import PhotoCard from './PhotoCard';
 import CullActions from './CullActions';
 import CompareViewer from './CompareViewer';
 import CullIcon, { CullIconButton } from './CullIcon';
-import { cullEndpoint, download, fileSize, json, primary, startPickerImport } from './cullApi';
+import { cullEndpoint, download, fileSize, json, primary, startLibraryImport } from './cullApi';
 import SimilarityReview, { PRESETS } from './SimilarityReview';
 import './CullWorkspace.css';
 
@@ -107,8 +107,8 @@ function explainKeeper(group, photo, alternative) {
 }
 
 const scanStages = {
-  selection: ['selection', 'Waiting for Google Photos', 'Choose your photos in the Picker and click Done.'],
-  listing: ['selection', 'Confirming your selection', 'Google Photos is confirming the selected items.'],
+  selection: ['selection', 'Select photos in Google Photos', 'Check photos in your Google Photos tab, then click Import in the floating bar.'],
+  listing: ['selection', 'Finding matching photos', 'Scanning your signed-in Google Photos library for matching items.'],
   download: ['download', 'Importing full-size photos', 'ShutterWinn downloads several selected photos at a time. Review opens when analysis finishes.', 'photos downloaded'],
   inventory: ['inspect', 'Finding photos to inspect', 'Collecting the supported files in this batch.'],
   inspect: ['inspect', 'Checking each photo', 'Checking for identical files, creating previews, and measuring image quality.', 'files inspected'],
@@ -194,8 +194,29 @@ function ScanProgress({ result, onCancel, onFinishImport }) {
   </section>;
 }
 
+function localDateInput(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+const GOOGLE_SCOPES = [
+  ['select', 'Select photos'],
+  ['full', 'Full library'],
+  ['year', 'By year'],
+  ['range', 'Date range'],
+];
+
+const CURRENT_YEAR = new Date().getFullYear();
+const YEAR_OPTIONS = Array.from({ length: Math.max(1, CURRENT_YEAR - 2004) }, (_, index) => CURRENT_YEAR - index);
+
 function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
   const [source, setSource] = useState(duplicates && !standalone ? 'google' : 'local');
+  const [scope, setScope] = useState('select');
+  const [year, setYear] = useState(CURRENT_YEAR);
+  const [fromDate, setFromDate] = useState(() => localDateInput(new Date(Date.now() - 30 * 86400000)));
+  const [toDate, setToDate] = useState(() => localDateInput(new Date()));
   const [folder, setFolder] = useState('');
   const [rankOnly, setRankOnly] = useState(false);
   const [useAi, setUseAi] = useState(false);
@@ -235,9 +256,33 @@ function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
     if (standalone) {
       const files = chosen.filter(file => form.has('recursive') || file.webkitRelativePath.split('/').length <= 2);
       onCreate({ ...options, files, limit: Number(form.get('limit')), label: files[0]?.webkitRelativePath.split('/')[0] || files[0]?.name });
-    } else if (source === 'google') onCreate(options);
-    else onCreate({ ...options, folder: folder.trim(), files, recursive: form.has('recursive') });
+    } else if (source === 'google') {
+      if (scope === 'range' && (!fromDate || !toDate || fromDate > toDate)) {
+        onError('Choose a valid date range where the start date is on or before the end date.');
+        return;
+      }
+      onCreate({
+        ...options,
+        scope,
+        ...(scope === 'year' && { year }),
+        ...(scope === 'range' && { from: fromDate, to: toDate }),
+      });
+    } else onCreate({ ...options, folder: folder.trim(), files, recursive: form.has('recursive') });
   }
+
+  const googleSubmitLabel = {
+    select: 'Open Google Photos',
+    full: 'Scan full library',
+    year: `Scan ${year}`,
+    range: 'Scan date range',
+  }[scope];
+
+  const googleHint = {
+    select: 'Check photos in your Google Photos tab, then click Import.',
+    full: 'Scans up to 500 most recent photos.',
+    year: `Scans up to 500 photos from ${year}.`,
+    range: 'Scans up to 500 photos in this date range.',
+  }[scope];
 
   return (
     <div className="studio">
@@ -278,7 +323,29 @@ function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
               <input id="cull-folder" value={folder} onChange={(event) => setFolder(event.target.value)} required placeholder="/Users/…/Photos" />
               <button type="button" className="btn btn--outline" onClick={choose}>Choose folder</button>
             </div>
-          </div> : <p className="cull-setup-hint">Select photos in Google Photos. The browser extension imports full-size images and lets you move discards to Trash after review.</p>}
+          </div> : <div className="cull-google-scope">
+            <div className={scope === 'year' ? 'cull-scope-row' : undefined}>
+              <label>Scan scope
+                <select value={scope} onChange={(event) => setScope(event.target.value)}>
+                  {GOOGLE_SCOPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              {scope === 'year' && <label>Year
+                <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
+                  {YEAR_OPTIONS.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>}
+            </div>
+            {scope === 'range' && <div className="cull-date-range">
+              <label>From
+                <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setFromDate(event.target.value)} required />
+              </label>
+              <label>To
+                <input type="date" value={toDate} min={fromDate || undefined} onChange={(event) => setToDate(event.target.value)} required />
+              </label>
+            </div>}
+            <p className="cull-setup-hint">{googleHint}</p>
+          </div>}
         </div>
         <details className="cull-setup-options">
           <summary>
@@ -312,7 +379,7 @@ function BatchSetup({ duplicates, batches, busy, onCreate, onOpen, onError }) {
             </details>}
           </div>
         </details>
-        <button type="submit" className="btn btn--primary" disabled={busy || (standalone && source === 'local' && !chosen.length)}>{busy ? 'Preparing…' : source === 'google' ? (standalone ? 'Import recent photos' : 'Choose Google Photos') : 'Analyze photos'}</button>
+        <button type="submit" className="btn btn--primary" disabled={busy || (standalone && source === 'local' && !chosen.length)}>{busy ? 'Preparing…' : source === 'google' ? (standalone ? 'Import recent photos' : googleSubmitLabel) : 'Analyze photos'}</button>
       </form>
       {batches.length > 0 && <div className="cull-history">
         <label>Saved batches <select value="" onChange={(event) => onOpen(event.target.value)}>
@@ -626,7 +693,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
         if (!controller.signal.aborted) open(id);
       } else if (source.type === 'google') {
         libraryScan.current = controller;
-        const warning = await startPickerImport(source, extensionId, {
+        const warning = await startLibraryImport(source, extensionId, {
           signal: controller.signal,
           onBatch: open,
           onProgress: setPickerProgress,
@@ -865,8 +932,9 @@ export default function CullWorkspace({ extensionId, duplicates }) {
       {!batch && <div hidden={!!scanMessage}><BatchSetup duplicates={duplicates} batches={batches} busy={busy} onCreate={create} onOpen={open} onError={setError} /></div>}
       {batch && !manifest && !error && (!result ? <p className="cull-scan-loading" role="status">Opening batch…</p>
         : result.status === 'receiving' ? <ScanProgress
-          result={pickerProgress ? { ...result, stage: 'download', total: pickerProgress.total,
-            done: Math.max(result.done || 0, pickerProgress.imported), skipped: pickerProgress.skipped } : result}
+          result={pickerProgress ? { ...result, stage: pickerProgress.stage || result.stage, total: pickerProgress.total,
+            done: pickerProgress.stage === 'listing' ? (pickerProgress.found || 0) : Math.max(result.done || 0, pickerProgress.imported),
+            skipped: pickerProgress.skipped } : result}
           onCancel={busy ? () => libraryScan.current?.abort() : undefined}
           onFinishImport={!busy && result.done > 0 ? () => action(() => json(cullEndpoint(batch, '/library-finish'), {})) : undefined}
         />

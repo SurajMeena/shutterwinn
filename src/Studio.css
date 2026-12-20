@@ -95,10 +95,12 @@ input[type=checkbox] { accent-color: var(--accent); }
 .intro .scan-mode select {
   width: auto;
   max-width: 65%;
+  height: 34px;
   min-height: 34px;
-  padding: 4px 8px;
+  line-height: 20px;
+  padding: 6px 32px 6px 10px;
   margin: 0;
-  background: var(--bg-2);
+  background-color: var(--bg-2);
 }
 .intro .cull-check { cursor: pointer; }
 .intro .cull-check input {
