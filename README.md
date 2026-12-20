@@ -10,24 +10,14 @@ Compare photos side by side, choose keepers, and review proposed discards on you
 
 Keep the terminal open. Press Ctrl+C to stop, then use the same launcher next time. Set `SHUTTERWINN_OPEN=0` to skip opening the browser. Saved reviews and imports live in `work/`. Back up that folder before updating.
 
-## Open the app from Chrome
-
-The extension includes the full review interface. Run `bash start.sh` and leave the local service running for scans, previews, saved decisions and Trash. After a source checkout, run `npm run build` to generate the extension interface if you have not already built the app.
-
-In `chrome://extensions`, enable Developer mode and load `extension_test` unpacked, or extract the downloadable extension ZIP and load its inner directory. Click **ShutterWinn → Open app**. The extension uses the same batches as the local website. Reload the extension and restart the service after upgrading.
-
 **Keep** proposes all other photos in the current group for discard, preserving existing keepers. Use **Undo** to reverse the group decision. Moving files to Trash requires separate review and confirmation.
-
-## Experimental extension-only build
-
-The [standalone extension](STANDALONE.md) runs without a local server. Scans are slower than in the Python edition, and some matches can differ. This separate test build is excluded from the public download.
 
 ## Google Photos (optional, experimental)
 
 No Google Cloud project, OAuth setup, or `credentials.json` is required. Google Photos works through your signed-in Chrome session and the bundled extension. The integration remains experimental because it relies on undocumented Google Photos web behavior.
 
-1. In Chrome, open `chrome://extensions`, enable Developer mode and load the `extension_test` directory unpacked. Remove any old Google Photos Deleter installation first.
-2. Open the **ShutterWinn** extension popup and choose **Enable Google Photos access** if prompted. Make sure you are signed in to `photos.google.com` in the same Chrome profile.
+1. In Chrome, open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked** to select the `extension_test` folder. Remove any old Google Photos Deleter installation first.
+2. Click the **ShutterWinn** extension icon in Chrome and choose **Enable Google Photos access** if prompted. Make sure you are signed in to `photos.google.com` in the same Chrome profile.
 3. Choose **Google Photos** in either workspace and pick a **Scan scope**:
    - **Select photos** *(default)* — opens your signed-in Google Photos tab with a floating ShutterWinn bar. Check photos in your timeline, an album, or search, then click **Import**.
    - **Full library** — scans up to 500 of your most recent photos.
@@ -35,11 +25,17 @@ No Google Cloud project, OAuth setup, or `credentials.json` is required. Google 
    - **Date range** — scans up to 500 photos within a chosen date range.
 4. Review the imported full-size photos. Confirm the account and every proposed discard before using Trash. Back up important originals first.
 
+Once installed, you can also reopen the app anytime from Chrome via **ShutterWinn → Open app** (it uses the same local server and batches). Reload the extension and restart ShutterWinn after upgrading.
+
 The extension reads your signed-in Google Photos web session for selection, scoped listing, full-size imports, and Trash. These operations depend on undocumented Google behavior and can stop working. The extension accepts connections only from the local review origins. Never share your working directory or an archive of your whole checkout.
+
+## Experimental extension-only build
+
+The [standalone extension](STANDALONE.md) runs without a local server. Scans are slower than in the Python edition, and some matches can differ. This separate test build is excluded from the public download.
 
 ## Development
 
-Source builds also require Node.js 22.12+ and npm. Run `npm ci` once and `npm start` after editing the UI. Run `npm test` for UI tests and `npm run release` to build, scan disposable sample images and package the app. See [release notes](DEPLOY.md) and [review workflows](WORKFLOWS.md).
+Source builds also require Node.js 22.12+ and npm. Run `npm ci` once, `npm run build` to generate the bundled extension interface after a source checkout, and `npm start` after editing the UI. Run `npm test` for UI tests and `npm run release` to build, scan disposable sample images and package the app. See [release notes](DEPLOY.md) and [review workflows](WORKFLOWS.md).
 
 The sample uses a [landscape from Unsplash](https://images.unsplash.com/photo-1470770841072-f978cf4d019e). The interface requests DM Sans from Google Fonts. Local scans do not require a Google account.
 
