@@ -1,6 +1,6 @@
 {
   "name": "shutterwinn",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "engines": {
     "node": ">=22.12"
@@ -20,6 +20,7 @@
   },
   "scripts": {
     "start": "npm run build && bash start.sh",
+    "prebuild": "node -e \"const [M,m]=process.versions.node.split('.').map(Number); if(M<22||(M===22&&m<12)){console.error('Building ShutterWinn from source requires Node.js 22.12 or newer (https://nodejs.org/).\\nOr download the prebuilt release (no Node.js needed): https://github.com/SurajMeena/shutterwinn/releases/latest/download/shutterwinn.zip'); process.exit(1);}\"",
     "build": "npm run pack-extension",
     "build:standalone": "npm run build && python3 scripts/standalone.py",
     "build:culling": "npm run build",

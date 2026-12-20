@@ -15,6 +15,11 @@ if ! "$runtime" -c 'import PIL, pillow_heif, cv2, imagehash' 2>/dev/null; then
   "$runtime" -m pip install -r culling/requirements.txt
 fi
 if [[ ! -f build-culling/index.html ]]; then
+  if ! command -v node >/dev/null 2>&1 || ! node -e 'const [M,m]=process.versions.node.split(".").map(Number); process.exit(M>22||(M===22&&m>=12)?0:1)'; then
+    echo 'Building ShutterWinn from source requires Node.js 22.12 or newer (https://nodejs.org/).' >&2
+    echo 'Or download the prebuilt release (no Node.js needed): https://github.com/SurajMeena/shutterwinn/releases/latest/download/shutterwinn.zip' >&2
+    exit 1
+  fi
   if [[ ! -d node_modules ]]; then npm ci; fi
   npm run build
 fi
