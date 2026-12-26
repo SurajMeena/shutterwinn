@@ -4,8 +4,10 @@ Compare photos side by side, choose keepers, and review proposed discards on you
 
 ## Quick start
 
-1. [Download ShutterWinn](https://github.com/SurajMeena/shutterwinn/releases/latest/download/shutterwinn.zip) and extract the ZIP. Use macOS or Linux with [Python 3.12+](https://www.python.org/downloads/) and venv support.
-2. On macOS, double-click **ShutterWinn.command**. On Linux, or if Finder blocks the launcher, open a terminal in the extracted folder and run `bash start.sh`.
+The [release ZIP](https://github.com/SurajMeena/shutterwinn/releases/latest/download/shutterwinn.zip) includes the Python server, built interface and optional Chrome extension. You only need Node.js if you build from source.
+
+1. Install [Python 3.12+](https://www.python.org/downloads/) with venv support on macOS, Linux or Ubuntu under WSL. Extract `shutterwinn.zip` and open the folder containing `start.sh`.
+2. On macOS, double-click **ShutterWinn.command**. On Linux or Ubuntu under WSL, or if Finder blocks the launcher, open a terminal in the extracted folder and run `bash start.sh`.
 3. The first run downloads the required packages into a private environment and opens [ShutterWinn](http://127.0.0.1:8765/review/). Choose a folder of sample photos to start. Local review needs no Chrome extension or Google account.
 
 Keep the terminal open. Press Ctrl+C to stop, then use the same launcher next time. Set `SHUTTERWINN_OPEN=0` to skip opening the browser. Saved reviews and imports live in `work/`. Back up that folder before updating.
@@ -22,16 +24,35 @@ On Ubuntu under WSL, **Choose folder** opens a Windows folder dialog using Windo
 
 No Google Cloud project, OAuth setup, or `credentials.json` is required. Google Photos works through your signed-in Chrome session and the bundled extension. The integration remains experimental because it relies on undocumented Google Photos web behavior.
 
-1. In Chrome, open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked** to select the `extension_test` folder. Remove any old Google Photos Deleter installation first.
-2. Sign in to Google Photos in the same Chrome profile. Choose **Google Photos** in ShutterWinn and click **Enable Google Photos access** if prompted. Allow library and full-size download access before choosing photos.
+1. Open the local site in Chrome and select **Google Photos**. If ShutterWinn detects no extension, the setup guide appears. Copy `chrome://extensions` into a new tab, enable **Developer mode**, choose **Load unpacked** and select the extracted `extension_test` folder. If you downloaded the extension separately, extract it and select the folder containing `manifest.json`.
+2. Return to ShutterWinn. It checks the connection automatically. If needed, click **Check connection** or reload the page. Sign in to Google Photos in the same Chrome profile and click **Enable Google Photos access** when prompted. Chrome asks for library and full-size download access before you select photos.
 3. Click **Select photos in Google Photos**. Check photos in your timeline, an album, or search, then click **Import** on the floating ShutterWinn bar. Chrome returns to the original tab. You can also scan by date instead of selecting individual photos.
    - **By year** — scans up to 500 photos from a chosen year.
    - **Date range** — scans up to 500 photos within a chosen date range.
 4. Review the imported full-size photos. Confirm the account and every proposed discard before using Trash. Back up important originals first.
 
-Once installed, you can also reopen the app anytime from Chrome via **ShutterWinn → Open app** (it uses the same local server and batches). Reload the extension and restart ShutterWinn after upgrading.
+With the server running, **ShutterWinn → Open app** in Chrome opens the same batches. The Full library option was removed in v0.4.0. Use **Choose manually** to switch back from a date filter.
 
 The extension reads your signed-in Google Photos web session for selection, scoped listing, full-size imports, and Trash. These operations depend on undocumented Google behavior and can stop working. The extension accepts connections only from the local review origins. Never share your working directory or an archive of your whole checkout.
+
+## Understand Trash results
+
+**Keep** and **Undo** change review decisions only. To move originals, open the Trash review, check the selection and click **Move selected to Trash**. Wait for the results before closing the dialog.
+
+| Result | What to do |
+| --- | --- |
+| In Trash | The move was confirmed. Restore from Google Photos Trash or use the macOS recovery tools if needed. |
+| Unconfirmed | Check Trash and the original location first. For Google Photos, **Retry** checks the photo again before attempting a move. |
+| Skipped | Read the reason beside the photo and resolve it before trying again. |
+| Not processed | The operation stopped before reaching this item. Review it before starting another move. |
+
+Moving a Google photo to Trash leaves the local imported copy in `work/`. Local Trash is an opt-in [macOS pilot](WORKFLOWS.md#local-trash-pilot) requiring Swift. Linux and WSL support local review without local Trash.
+
+## Upgrade from an earlier version
+
+1. Stop the server with Ctrl+C and back up `work/`. Extract the new release to a separate folder.
+2. To keep existing batches, copy the old `work/` folder into the new installation before starting it. Keep the original photos in place.
+3. Start the new server. In `chrome://extensions`, use **Load unpacked** with the new `extension_test` folder, or **Reload** if you updated the extension in place. Check that the extension version matches the release and refresh the review page.
 
 ## Experimental extension-only build
 
