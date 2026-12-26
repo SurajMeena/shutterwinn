@@ -167,3 +167,4 @@ input[type=checkbox] { accent-color: var(--accent); }
 .extension-setup .btn { width: 100%; }
 .extension-setup [role=status]:not(:empty) { margin-top: 10px; font-size: 13px; }
 .extension-setup [role=status] button { color: var(--accent); text-decoration: underline; }
+.extension-setup > p + button, .extension-setup > button + p { margin-top: 16px; }

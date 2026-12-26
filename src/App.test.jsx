@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from './App';
 
-function connectedChrome() {
+function connectedChrome(permission = () => true) {
   return { runtime: { connect: () => {
     let receive;
     return {
@@ -9,7 +9,7 @@ function connectedChrome() {
       onDisconnect: { addListener: vi.fn() },
       disconnect: vi.fn(),
       postMessage: ({ action }) => {
-        if (action === 'checkExtension') receive({type: 'available'});
+        if (['checkExtension', 'requestImportAccess'].includes(action)) receive({type: 'available', granted: permission(action)});
       },
     };
   } } };
@@ -24,17 +24,17 @@ test('guide missing-extension users without creating an import, then reconnect o
   window.history.replaceState(null, '', '/review/');
   render(<App />);
   expect(screen.getByLabelText('Folder path')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', {name: /Set up Google Photos/}));
+  fireEvent.click(await screen.findByRole('button', {name: /Set up Google Photos/}));
   expect(screen.getByText('Connect Google Photos')).toBeVisible();
-  expect(screen.queryByLabelText('Scan scope')).toBeNull();
+  expect(screen.queryByText('Select photos in Google Photos')).toBeNull();
   fireEvent.click(screen.getByText('Can’t find the folder?'));
   expect(screen.getByText('Download the extension ZIP').getAttribute('href')).toMatch(/shutterwinn-extension.zip$/);
   fireEvent.click(screen.getByText('Check connection'));
-  expect(screen.getByText(/Extension not detected/)).toBeVisible();
+  expect(await screen.findByText(/Extension not detected/)).toBeVisible();
   expect(fetch.mock.calls.some(([url]) => url === '/api/cull/library')).toBe(false);
   vi.stubGlobal('chrome', connectedChrome());
   fireEvent.focus(window);
-  expect(await screen.findByLabelText('Scan scope')).toBeVisible();
+  expect(await screen.findByText('Select photos in Google Photos')).toBeVisible();
   expect(screen.queryByText('Connect Google Photos')).toBeNull();
 });
 
@@ -47,9 +47,9 @@ test('Duplicate Finder uses ShutterWinn review with near-identical matching', as
     fireEvent.click(screen.getByRole('button', { name: 'Duplicate Finder' }));
     expect(screen.getByRole('heading', { name: 'Duplicate Finder' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Google Photos' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByText('Scan options'));
+    fireEvent.click(await screen.findByText('Scan options'));
     expect(screen.getByLabelText('Scan mode')).toHaveValue('near-identical');
-    fireEvent.click(screen.getByRole('button', { name: 'Open Google Photos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select photos in Google Photos' }));
     await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('/api/cull/library',
       expect.objectContaining({
         method: 'POST',
@@ -84,15 +84,15 @@ test('collapsed scan options still apply when starting a local batch', async () 
     fireEvent.click(sample);
     expect(sample).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Google Photos' }));
-    expect(screen.getByLabelText('Scan scope')).toHaveValue('select');
-    expect(screen.getByRole('button', { name: 'Open Google Photos' })).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Scan scope'), { target: { value: 'full' } });
-    expect(screen.getByRole('button', { name: 'Scan full library' })).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Scan scope'), { target: { value: 'year' } });
+    expect(await screen.findByText('Select photos in Google Photos')).toBeVisible();
+    expect(screen.queryByText(/full library/i)).toBeNull();
+    fireEvent.click(screen.getByText('By year'));
     expect(screen.getByLabelText('Year')).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Scan scope'), { target: { value: 'range' } });
+    fireEvent.click(screen.getByText('Date range'));
     expect(screen.getByLabelText('From')).toBeVisible();
     expect(screen.getByLabelText('To')).toBeVisible();
+    fireEvent.click(screen.getByText('Choose manually'));
+    expect(screen.getByText('Select photos in Google Photos')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Local folder' }));
     const scanOptions = await screen.findByText('Scan options');
     await screen.findByText('Same scene · Local AI');
@@ -282,4 +282,27 @@ test('quality-v2 keeper explanation shows specific signals and trade-offs', asyn
     global.fetch = previousFetch;
     window.history.replaceState(null, '', '/');
   }
+});
+
+test('ask before selection, handle denial and recheck access before creating a batch', async () => {
+  let granted = false;
+  const permissions = vi.fn(() => granted);
+  vi.stubGlobal('chrome', connectedChrome(permissions));
+  vi.stubGlobal('fetch', vi.fn(async () => ({ok: true, json: async () => []})));
+  window.history.replaceState(null, '', '/review/');
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', {name: 'Google Photos'}));
+  const enable = await screen.findByText('Enable Google Photos access');
+  expect(permissions).not.toHaveBeenCalledWith('requestImportAccess');
+  expect(screen.queryByText('Select photos in Google Photos')).toBeNull();
+  fireEvent.click(enable);
+  expect(await screen.findByText(/Access wasn’t granted/)).toBeVisible();
+  expect(permissions).toHaveBeenCalledWith('requestImportAccess');
+  granted = true;
+  fireEvent.click(enable);
+  expect(await screen.findByText('Select photos in Google Photos')).toBeVisible();
+  granted = false;
+  fireEvent.click(screen.getByText('Select photos in Google Photos'));
+  expect(await screen.findByText('Enable Google Photos access')).toBeVisible();
+  expect(fetch.mock.calls.some(([url]) => url === '/api/cull/library')).toBe(false);
 });

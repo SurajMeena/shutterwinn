@@ -2,6 +2,10 @@ const SORTER_ORIGINS = new Set(["http://127.0.0.1:8765", "http://localhost:8765"
 const LIBRARY_PORT = "shutterwinn-library";
 const PHOTOS_ORIGIN = "https://photos.google.com";
 const PHOTOS_PERMISSION = {origins: [PHOTOS_ORIGIN + "/*"]};
+const IMPORT_ACCESS = {origins: [
+  ...PHOTOS_PERMISSION.origins, "https://*.googleusercontent.com/*",
+  "https://photos.fife.usercontent.google.com/*", "https://lh3.google.com/*",
+]};
 const SIGN_IN = "Sign in at photos.google.com in this Chrome profile, open your photo library, and retry.";
 const SITE_ACCESS = "Chrome blocked Google Photos access. Open the ShutterWinn extension popup, choose Enable Google Photos access, and retry.";
 const TAB_ACCESS = "The browser has granted Google Photos access, but the extension could not connect to this tab. Reload your Google Photos library and retry.";
@@ -609,8 +613,15 @@ function handleLibraryPort(port) {
 
   port.onMessage.addListener(async (message) => {
     const {action, limit, items, mediaKey, url, session, startMs, endMs, fullSize} = message || {};
-    if (action === "checkExtension") {
-      send({type: "available"});
+    if (action === "checkExtension" || action === "requestImportAccess") {
+      try {
+        // Keep request() in the click message handler, before any asynchronous work.
+        if (action === "requestImportAccess") await chrome.permissions.request(IMPORT_ACCESS);
+        const granted = await chrome.permissions.contains(IMPORT_ACCESS);
+        send({type: "available", granted});
+      } catch {
+        send({type: "available", granted: false});
+      }
       return;
     }
     if (action === "pickerConfirmed" && confirmSelection) {
@@ -639,15 +650,19 @@ function handleLibraryPort(port) {
       if (action === "scanLibrary" && (!Number.isInteger(limit) || limit < 1 || limit > 500)) {
         throw new Error("Choose between 1 and 500 Google Photos images.");
       }
+      if (action === "scanLibrary" && chrome.runtime.getManifest().short_name !== "SW Offline" &&
+          (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs > endMs)) {
+        throw new Error("Choose a year or date range before scanning Google Photos.");
+      }
       if (trash && (!Array.isArray(items) || !items.length || items.length > 500 ||
           !items.every(validTrashItem) || items.some((item) => item.account !== items[0].account) ||
           new Set(items.map((item) => item.dedupKey)).size !== items.length)) {
         throw new Error("The selected Google Photos library IDs are invalid.");
       }
+      if (!trash && !await chrome.permissions.contains(IMPORT_ACCESS)) {
+        throw new LibraryAccessError(SITE_ACCESS);
+      }
       if (action === "selectInPage") {
-        if (!await chrome.permissions.contains(PHOTOS_PERMISSION)) {
-          throw new LibraryAccessError(SITE_ACCESS);
-        }
         const reviewId = await reviewTabId(port.sender);
         library = await openSelectionTab();
         const deadline = Date.now() + 45000;
@@ -690,9 +705,6 @@ function handleLibraryPort(port) {
         return;
       }
       if (action === "scanPickerImages") {
-        if (!await chrome.permissions.contains(PHOTOS_PERMISSION)) {
-          throw new LibraryAccessError(SITE_ACCESS);
-        }
         library = {tab: await chrome.tabs.create({url: "about:blank", active: true}), temporary: true};
         const keys = await capturePicker(library.tab.id, url, session, controller.signal);
         if (!connected) return;

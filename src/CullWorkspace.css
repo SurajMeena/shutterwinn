@@ -73,7 +73,10 @@
 .cull-setup-hint { margin: -8px 0 0; color: var(--muted); font-size: 12px; }
 .cull-google-scope { display: grid; gap: 10px; }
 .cull-google-scope .cull-setup-hint { margin: -2px 0 0; }
-.cull-scope-row { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 10px; }
+.google-alternatives { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 12px; margin-top: -12px; }
+.google-alternatives button { color: var(--accent); font-size: 14px; font-weight: 600; min-height: 44px; padding: 0 10px; }
+.google-alternatives button:hover { text-decoration: underline; }
+@media (max-width: 480px) { .intro .cull-date-range { grid-template-columns: 1fr; } }
 .cull-date-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cull-history { margin-top: 20px; }
 @media (max-width: 420px) {

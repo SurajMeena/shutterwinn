@@ -1,67 +1,89 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { inExtension, openLibraryPort } from './cullApi';
-import { standalone } from './browserScan';
 
-export function useExtensionStatus(extensionId) {
-  const [state, setState] = useState(inExtension || standalone ? 'ready' : 'checking');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    if (inExtension || standalone) return;
-    let cancel;
-    function check() {
-      cancel?.();
-      let port;
-      let timer;
-      let closed = false;
-      cancel = () => {
-        if (closed) return;
-        closed = true;
-        clearTimeout(timer);
-        port?.disconnect();
-      };
-      function finish(result) {
-        if (closed) return;
-        cancel();
-        setState(result);
-      }
-      try {
-        port = openLibraryPort(extensionId);
-        port.onDisconnect.addListener(() => {
-          // Read Chrome's connection error even when there is no receiver.
-          void window.chrome.runtime.lastError;
-          finish('missing');
-        });
-        port.onMessage.addListener(message => {
-          if (message.type === 'available') finish('ready');
-        });
-        // Earlier builds accept the library connection but don't reply to probes.
-        timer = setTimeout(() => finish('ready'), 1500);
-        port.postMessage({ action: 'checkExtension' });
-      } catch {
-        finish('missing');
-      }
+function checkAccess(extensionId, request) {
+  return new Promise(resolve => {
+    let port;
+    const timer = setTimeout(() => finish('update'), request ? 60000 : 5000);
+    function finish(status) {
+      clearTimeout(timer);
+      resolve(status);
+      port?.disconnect();
     }
-    check();
-    window.addEventListener('focus', check);
-    return () => {
-      window.removeEventListener('focus', check);
-      cancel?.();
-    };
-  }, [extensionId, attempt]);
-
-  return [state, () => {
-    setState('checking');
-    setAttempt(value => value + 1);
-  }];
+    try {
+      port = openLibraryPort(extensionId);
+      port.onDisconnect.addListener(() => {
+        void window.chrome.runtime.lastError;
+        finish('missing');
+      });
+      port.onMessage.addListener(message => {
+        if (message.type === 'available') {
+          finish(message.granted === true ? 'ready' : message.granted === false ? 'permission' : 'update');
+        }
+      });
+      port.postMessage({ action: request ? 'requestImportAccess' : 'checkExtension' });
+    } catch {
+      finish('missing');
+    }
+  });
 }
 
-export function ExtensionSetup({ checking, retry }) {
+export function useExtensionStatus(extensionId) {
+  const [state, setState] = useState('checking');
+  const sequence = useRef(0);
+  const requesting = useRef(false);
+  async function check(request = false) {
+    if (requesting.current) return false;
+    requesting.current = request;
+    const id = ++sequence.current;
+    if (request) setState('requesting');
+    const status = await checkAccess(extensionId, request);
+    requesting.current = false;
+    if (id !== sequence.current) return false;
+    setState(status);
+    return status === 'ready';
+  }
+
+  useEffect(() => {
+    const refresh = () => { void check(); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      sequence.current++;
+      window.removeEventListener('focus', refresh);
+    };
+  }, [extensionId]);
+  return [state, check];
+}
+
+export function ImportAccess({ connection, check }) {
+  const [attempted, setAttempted] = useState(false);
+  if (connection === 'checking') return <p role="status">Checking Google Photos access…</p>;
+  if (connection === 'update' || (inExtension && connection === 'missing')) {
+    return <section className="extension-setup">
+      <h2>Reload the ShutterWinn extension</h2>
+      <p>Open chrome://extensions and reload the extension from your latest ShutterWinn download. Then refresh this page.</p>
+    </section>;
+  }
+  if (connection === 'missing') return <ExtensionSetup retry={check} />;
+  const pending = connection === 'requesting';
+  return <section className="extension-setup">
+    <h2>Allow Google Photos access</h2>
+    <p>ShutterWinn needs access to your library and Google’s download sites to import full-size photos. You’ll choose what to import next.</p>
+    <button type="button" className="btn btn--primary" disabled={pending}
+      onClick={() => { setAttempted(true); void check(true); }}>
+      {pending ? 'Waiting for Chrome…' : 'Enable Google Photos access'}
+    </button>
+    {attempted && !pending && <p role="status">Access wasn’t granted. Try again or open the ShutterWinn extension in Chrome and enable Google Photos access there.</p>}
+  </section>;
+}
+
+function ExtensionSetup({ retry }) {
   const [checked, setChecked] = useState(false);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    if (!checking) rememberHint();
-  }, [checking]);
+    rememberHint();
+  }, []);
 
   async function copyAddress() {
     try {
@@ -92,9 +114,9 @@ export function ExtensionSetup({ checking, retry }) {
       </li>
       <li>Open the ShutterWinn extension, allow Google Photos access if prompted, then return here.</li>
     </ol>
-    <button type="button" className="btn btn--primary" disabled={checking}
-      onClick={() => { setChecked(true); retry(); }}>{checking ? 'Checking…' : 'Check connection'}</button>
-    <div role="status">{checked && !checking && <>
+    <button type="button" className="btn btn--primary"
+      onClick={async () => { await retry(); setChecked(true); }}>Check connection</button>
+    <div role="status">{checked && <>
       Extension not detected. Check that it’s enabled in this Chrome profile, then{' '}
       <button type="button" onClick={() => {
         const url = new URL(window.location.href);

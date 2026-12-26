@@ -22,7 +22,7 @@ Select **Near-identical**, **Similar shots**, or **Same scene** before scanning.
 
 ## Google Photos Trash
 
-Load the unpacked `extension_test` extension from `chrome://extensions`, or click **Reload** if it is installed. Choose **Google Photos** and pick a **Scan scope**: **Select photos** *(default)* opens your signed-in Google Photos tab with a floating bar where you check photos in your timeline, an album, or search and click **Import**; **Full library**, **By year**, and **Date range** scan up to 500 matching photos. ShutterWinn downloads up to four full-size images at a time and tracks their library IDs for Trash. Follow the import and scan progress in the local app.
+Load the unpacked `extension_test` extension from `chrome://extensions`, or click **Reload** if it is installed. Choose **Google Photos** and grant library and download permissions when prompted. Click **Select photos in Google Photos**, check photos and click **Import** on the floating bar. **By year** and **Date range** scan up to 500 matching photos. ShutterWinn downloads up to four full-size images at a time and tracks their library IDs for Trash. Follow the import and scan progress in the local app.
 
 Mark your discards, open **Review Google Photos Trash**, and choose **Move selected to Trash**. The extension uses the saved IDs and verifies the account used for the import. Restore moved photos from Google Photos Trash. Older Picker batches without saved library IDs remain available for review and export.
 

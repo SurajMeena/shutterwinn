@@ -227,7 +227,7 @@ export async function startLibraryImport(options, extensionId, callbacks) {
     const { startMs, endMs } = localDayBounds(options.from, options.to);
     initial = { action: 'scanLibrary', limit, fullSize: true, startMs, endMs };
   } else {
-    initial = { action: 'scanLibrary', limit, fullSize: true };
+    throw new Error('Select photos, a year or a date range.');
   }
   const created = await json('/api/cull/library', payload);
   return runLibraryImport(created, initial, extensionId, callbacks);

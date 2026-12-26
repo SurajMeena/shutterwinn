@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
             except ConnectionRefusedError:
                 time.sleep(.2)
         assert b"/review/assets/" in request(38765, "/review/")
+        request(38765, "/api/cull/library", 400, {"scope": "full"})
         request(38765, "/api/cull/library", 400,
                 {"scope": "range", "from": "2025-02-29", "to": "2025-03-01"})
         cloud = request(38765, "/api/cull/library", 201,

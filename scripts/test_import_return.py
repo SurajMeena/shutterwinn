@@ -29,6 +29,14 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     ctx.set_default_timeout(8000)
     ctx.route('**/*', intercept)
     worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event('serviceworker')
+    # Simulate already granted download permissions in this isolated fixture.
+    # All network requests are intercepted and no account is signed in.
+    worker.evaluate("""() => {
+        const contains = chrome.permissions.contains.bind(chrome.permissions);
+        chrome.permissions.contains = options => contains({
+            origins: options.origins.filter(origin => !chrome.runtime.getManifest().optional_host_permissions.includes(origin))
+        });
+    }""")
     extension_id = worker.url.split('/')[2]
     photos = ctx.new_page()
     photos.goto('https://photos.google.com/')

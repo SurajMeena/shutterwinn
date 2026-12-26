@@ -41,8 +41,8 @@ def start(body, *, picker=False):
     limit = body.get("limit", cull.LIMIT)
     if type(limit) is not int or not 1 <= limit <= cull.LIMIT:
         raise ValueError(f"Choose between 1 and {cull.LIMIT} Google Photos images.")
-    scope = body.get("scope", "select" if picker else "full")
-    if not isinstance(scope, str) or scope not in {"select", "full", "year", "range"}:
+    scope = body.get("scope", "select")
+    if not isinstance(scope, str) or scope not in {"select", "year", "range"}:
         raise ValueError("Choose a valid Google Photos scan scope.")
     extra = {"scope": scope}
     if scope == "year":

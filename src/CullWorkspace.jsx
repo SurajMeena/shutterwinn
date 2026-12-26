@@ -1,4 +1,4 @@
-import { ExtensionHint, ExtensionSetup, useExtensionStatus } from './ExtensionSetup';
+import { ExtensionHint, ImportAccess, useExtensionStatus } from './ExtensionSetup';
 import { standalone, forgetReview, scanInBrowser, releaseImages } from './browserScan';
 import { recentPhotos } from './cullApi';
 import KeeperSample from './KeeperSample';
@@ -305,13 +305,6 @@ function localDateInput(date) {
   return `${year}-${month}-${day}`;
 }
 
-const GOOGLE_SCOPES = [
-  ['select', 'Select photos'],
-  ['full', 'Full library'],
-  ['year', 'By year'],
-  ['range', 'Date range'],
-];
-
 const CURRENT_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = Array.from({ length: Math.max(1, CURRENT_YEAR - 2004) }, (_, index) => CURRENT_YEAR - index);
 
@@ -320,7 +313,7 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
     const google = duplicates || new URLSearchParams(window.location.search).get('source') === 'google';
     return google && !standalone ? 'google' : 'local';
   });
-  const [connection, retry] = useExtensionStatus(extensionId);
+  const [connection, checkAccess] = useExtensionStatus(extensionId);
   const needsSetup = source === 'google' && connection !== 'ready';
   const [scope, setScope] = useState('select');
   const [year, setYear] = useState(CURRENT_YEAR);
@@ -355,7 +348,7 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
     } catch (error) { onError(error.message); }
   }
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault();
     if (needsSetup) return;
     const form = new FormData(event.currentTarget);
@@ -363,6 +356,7 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
     const files = String(form.get('files') || '').split('\n').map((line) => line.trim()).filter(Boolean)
       .map((line) => line.startsWith('/') ? line : `${directory.replace(/\/$/, '')}/${line}`);
     const options = { type: source, rankOnly, similarity, aiReview, aiModel: aiReview ? String(form.get('aiModel')).trim() : '' };
+    if (source === 'google' && !await checkAccess()) return;
     if (standalone) {
       const files = chosen.filter(file => form.has('recursive') || file.webkitRelativePath.split('/').length <= 2);
       onCreate({ ...options, files, limit: Number(form.get('limit')), label: files[0]?.webkitRelativePath.split('/')[0] || files[0]?.name });
@@ -381,15 +375,13 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
   }
 
   const googleSubmitLabel = {
-    select: 'Open Google Photos',
-    full: 'Scan full library',
+    select: 'Select photos in Google Photos',
     year: `Scan ${year}`,
     range: 'Scan date range',
   }[scope];
 
   const googleHint = {
-    select: 'Check photos in your Google Photos tab, then click Import to return here.',
-    full: 'Scans up to 500 most recent photos.',
+    select: 'Choose photos from your timeline, albums or search. Click Import in the ShutterWinn bar to return here.',
     year: `Scans up to 500 photos from ${year}.`,
     range: 'Scans up to 500 photos in this date range.',
   }[scope];
@@ -412,7 +404,7 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
             </button>
           </div>
           {source === 'local' && connection === 'missing' && <ExtensionHint onSetup={() => setSource('google')} />}
-          {needsSetup ? <ExtensionSetup checking={connection === 'checking'} retry={retry} /> : standalone ? <>
+          {needsSetup ? <ImportAccess connection={connection} check={checkAccess} /> : standalone ? <>
             {source === 'local' ? <div>
               <input hidden style={{display:'none'}} ref={fileInput} type="file" multiple accept="image/jpeg,image/png"
                 onChange={event => setChosen(Array.from(event.target.files))} />
@@ -435,18 +427,11 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
               <button type="button" className="btn btn--outline" onClick={choose}>Choose folder</button>
             </div>
           </div> : <div className="cull-google-scope">
-            <div className={scope === 'year' ? 'cull-scope-row' : undefined}>
-              <label>Scan scope
-                <select value={scope} onChange={(event) => setScope(event.target.value)}>
-                  {GOOGLE_SCOPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-              {scope === 'year' && <label>Year
-                <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
-                  {YEAR_OPTIONS.map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
-              </label>}
-            </div>
+            {scope === 'year' && <label>Year
+              <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
+                {YEAR_OPTIONS.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>}
             {scope === 'range' && <div className="cull-date-range">
               <label>From
                 <input type="date" value={fromDate} max={toDate || undefined} onChange={(event) => setFromDate(event.target.value)} required />
@@ -492,6 +477,11 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
           </div>
         </details>
         <button type="submit" className="btn btn--primary" disabled={busy || (standalone && source === 'local' && !chosen.length)}>{busy ? 'Preparing…' : source === 'google' ? (standalone ? 'Import recent photos' : googleSubmitLabel) : 'Analyze photos'}</button>
+        {source === 'google' && !standalone && <div className="google-alternatives" role="group" aria-label="Other ways to choose photos">
+          {scope !== 'select' && <button type="button" onClick={() => setScope('select')}>Choose manually</button>}
+          {scope !== 'year' && <button type="button" onClick={() => setScope('year')}>By year</button>}
+          {scope !== 'range' && <button type="button" onClick={() => setScope('range')}>Date range</button>}
+        </div>}
         </>}
       </form>
       {batches.length > 0 && <div className="cull-history">

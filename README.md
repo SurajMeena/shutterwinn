@@ -17,10 +17,8 @@ Keep the terminal open. Press Ctrl+C to stop, then use the same launcher next ti
 No Google Cloud project, OAuth setup, or `credentials.json` is required. Google Photos works through your signed-in Chrome session and the bundled extension. The integration remains experimental because it relies on undocumented Google Photos web behavior.
 
 1. In Chrome, open `chrome://extensions`, turn on **Developer mode**, and click **Load unpacked** to select the `extension_test` folder. Remove any old Google Photos Deleter installation first.
-2. Click the **ShutterWinn** extension icon in Chrome and choose **Enable Google Photos access** if prompted. Make sure you are signed in to `photos.google.com` in the same Chrome profile.
-3. Choose **Google Photos** in either workspace and pick a **Scan scope**:
-   - **Select photos** *(default)* — opens your signed-in Google Photos tab with a floating ShutterWinn bar. Check photos in your timeline, an album, or search, then click **Import**. Chrome switches back to the ShutterWinn tab where you started. If it stays on Google Photos, return to that tab to follow progress.
-   - **Full library** — scans up to 500 of your most recent photos.
+2. Sign in to Google Photos in the same Chrome profile. Choose **Google Photos** in ShutterWinn and click **Enable Google Photos access** if prompted. Allow library and full-size download access before choosing photos.
+3. Click **Select photos in Google Photos**. Check photos in your timeline, an album, or search, then click **Import** on the floating ShutterWinn bar. Chrome returns to the original tab. You can also scan by date instead of selecting individual photos.
    - **By year** — scans up to 500 photos from a chosen year.
    - **Date range** — scans up to 500 photos within a chosen date range.
 4. Review the imported full-size photos. Confirm the account and every proposed discard before using Trash. Back up important originals first.
