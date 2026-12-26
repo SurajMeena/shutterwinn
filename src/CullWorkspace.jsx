@@ -500,6 +500,28 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
   );
 }
 
+function ReviewSettings({ className, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const panel = ref.current;
+    function outside(event) {
+      if (panel.open && !panel.contains(event.target)) panel.open = false;
+    }
+    function escape(event) {
+      if (!panel.open || event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      panel.querySelector('summary').focus();
+      panel.open = false;
+    }
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('click', outside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+  return <details ref={ref} className={className}>{children}</details>;
+}
+
 function ComparePanel({ batch, unit, decision, decisions, keeperReason, single, native, point, onPoint, shift, onShift, onDecision, onChange, canRemove, onRemove, onExpand, browseOnly }) {
   const [member, setMember] = useState(unit.primary);
   const file = unit.files.find((item) => item.id === member) || primary(unit);
@@ -911,6 +933,10 @@ export default function CullWorkspace({ extensionId, duplicates }) {
   function selectGroup(id) {
     setGroupId(id);
     setSelected(null);
+    resetZoom();
+  }
+
+  function resetZoom() {
     setPoints({});
     setPan(null);
     setView('fit');
@@ -1069,7 +1095,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
               <h2>Review queue</h2>
               <span aria-live="polite">{shown.length} {shown.length === 1 ? 'entry' : 'entries'}</span>
             </div>
-            <details className="cull-queue-options">
+            <ReviewSettings className="cull-queue-options">
               <summary>
                 Options{activeFilters > 0 && <span className="cull-filter-count">{activeFilters}<span className="sr-only"> active {activeFilters === 1 ? 'filter' : 'filters'}</span></span>}
                 <CullIcon name="chevron" />
@@ -1093,7 +1119,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
                   <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => setDialog('grouping')}>Correct groups</button>
                 </div>}
               </div>
-            </details>
+            </ReviewSettings>
           </div>
           <ul className="cull-queue-list">
             {shown.map((item) => {
@@ -1157,7 +1183,9 @@ export default function CullWorkspace({ extensionId, duplicates }) {
               </div>
               <div className="cull-group-tools">
                 <CullIconButton icon="undo" label="Undo" disabled={busy || !undo.length} onClick={() => save(undo.at(-1), true)} />
-                <details className="cull-group-settings" key={group.id}>
+                {view === 'native' && <button type="button" className="btn btn--outline btn--sm"
+                  title="Fit all group previews and reset pan" onClick={resetZoom}>Reset zoom</button>}
+                <ReviewSettings className="cull-group-settings" key={group.id}>
                   <summary className="cull-icon-button" aria-label="Review settings" title="Review settings"><CullIcon name="settings" /></summary>
                   <fieldset className="cull-controls" disabled={busy} aria-label="Review preferences">
                     <p>{group.reason}</p>
@@ -1175,7 +1203,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
                         else if (Number.isInteger(value) && value > 0 && value !== counts[group.id]) save({ counts: { ...counts, [group.id]: value } });
                       }} /></label>
                     {!standalone && <>
-                    <label>View <select value={view} onChange={(event) => setView(event.target.value)}><option value="fit">Fit</option><option value="native">Native crop</option></select></label>
+                    <label>View <select value={view} onChange={(event) => event.target.value === 'fit' ? resetZoom() : setView(event.target.value)}><option value="fit">Fit</option><option value="native">Native crop</option></select></label>
                     <label className="cull-check"><input type="checkbox" checked={linked} onChange={(event) => setLinked(event.target.checked)} /> Link crops</label>
                     <button type="button" className="btn btn--outline btn--sm cull-action-with-icon" onClick={() => action(() =>
                       download(cullEndpoint(batch, '/agent-packet'), 'photo-agent-review.zip', { frames: picked }))}
@@ -1183,7 +1211,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
                     {!canExportPacket && <p>Select up to {MAX_PACKET_FRAMES} photos to export a review packet.</p>}
                     </>}
                   </fieldset>
-                </details>
+                </ReviewSettings>
                 {group.members.length > 1 && <button type="button" className="cull-detail-launch cull-action-with-icon" ref={detailLaunch}
                   title={`Compare up to ${MAX_DETAIL_PANES} photos with linked zoom and pan`} onClick={openComparison}><CullIcon name="compare" />Compare fine detail</button>}
               </div>

@@ -50,7 +50,7 @@ export default function SimilarityReview({ mode, batch, units, version, initial,
   const matches = [...units.values()].filter((unit) =>
     wanted.includes(unit.id) || unit.files.some((file) => file.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
   const ready = wanted.length >= 2;
-  return <dialog ref={dialog} className="cull-dialog cull-similarity" aria-label={presets ? 'Similarity settings' : 'Correct groups'} onCancel={onClose}>
+  return <dialog ref={dialog} className="cull-dialog cull-similarity" aria-label={presets ? 'Similarity settings' : 'Correct groups'} closedby={busy ? 'none' : 'any'} onCancel={onClose}>
     <h2>{presets ? 'Similarity settings' : 'Correct groups'}</h2>
     {presets ? <div className="cull-fields">
       <PresetSelect disabled={busy} value={selected} onChange={(value) => { setSelected(value); setPreview(null); }} />

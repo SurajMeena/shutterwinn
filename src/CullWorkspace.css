@@ -405,3 +405,5 @@ body:has(.cull-lightbox[open], .detail-viewer[open]) { overflow: hidden; }
 .cull-cloud-item strong { font-size: 14px; }
 .trash-footer { display: flex; justify-content: flex-end; margin-top: 14px; }
 .trash-footer button { min-width: 100px; }
+
+.cull-group-tools { flex-wrap: wrap; justify-content: flex-end; }

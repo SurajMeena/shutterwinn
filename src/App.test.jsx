@@ -153,6 +153,24 @@ test('culling shows matches by default and labels individual photos when request
     expect(within(queue).getByRole('button', { name: /one.jpg exact byte matches 3 photos 3 left/i })).toHaveAttribute('aria-current', 'true');
     expect(within(queue).queryByRole('button', { name: /solo.jpg/i })).not.toBeInTheDocument();
     expect(within(queue).queryByRole('button', { name: /low.jpg/i })).not.toBeInTheDocument();
+    const settings = screen.getByLabelText('Review settings');
+    const panel = settings.closest('details');
+    fireEvent.click(settings);
+    fireEvent.click(screen.getByLabelText('Link crops'));
+    expect(panel.open).toBe(true);
+    fireEvent.click(screen.getByText('Review queue'));
+    expect(panel.open).toBe(false);
+    fireEvent.click(settings);
+    fireEvent.keyDown(settings, {key: 'Escape'});
+    expect(panel.open).toBe(false);
+    expect(settings).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('button', {name: 'Pan or enlarge one.jpg'}), {key: 'ArrowRight'});
+    expect(screen.getByRole('img', {name: 'one.jpg'}).src).toContain('/crop/one');
+    fireEvent.click(screen.getByRole('button', {name: 'Reset zoom'}));
+    for (const id of ['one', 'two']) {
+      expect(screen.getByRole('img', {name: id + '.jpg'}).src).toContain('/preview/' + id);
+    }
+    expect(screen.queryByText('Reset zoom')).toBeNull();
     expect(within(queue).getByText('Options').closest('details')).not.toHaveAttribute('open');
     fireEvent.click(within(queue).getByText('Options'));
     expect(within(queue).getByRole('button', { name: 'Similarity settings' })).toBeVisible();

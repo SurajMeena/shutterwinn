@@ -187,6 +187,8 @@ export default function CompareViewer({ batch, photos, selected, onReplace, init
             <output aria-label="Zoom percentage">{scale ? `${Math.round(scale * 100)}%` : '—'}</output>
             <button type="button" aria-label="Zoom in" disabled={!scale || scale >= 3} onClick={() => zoom(active, scale * zoomStep)}>+</button>
           </div>
+          <button type="button" onClick={() => setViews({})} disabled={!Object.values(views).some(view => view.scale !== null)}
+            title="Reset zoom and pan for every photo in this group">Reset all</button>
           <CullIconButton icon="chain" label="Sync zoom and pan" aria-pressed={linked} onClick={() => setLinked(!linked)} />
         </div>
       </header>
