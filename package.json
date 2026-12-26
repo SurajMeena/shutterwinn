@@ -26,7 +26,7 @@
     "build:culling": "npm run build",
     "test": "vitest run && node --test scripts/library.test.mjs",
     "pack-extension": "vite build && bash pack-extension.sh",
-    "release": "npm test && npm run build && python3 scripts/smoke.py && python3 scripts/package_release.py"
+    "release": "npm test && npm run build && python3 scripts/test_folder_picker.py && python3 scripts/smoke.py && python3 scripts/package_release.py"
   },
   "license": "AGPL-3.0-only"
 }

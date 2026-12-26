@@ -388,3 +388,20 @@ body:has(.cull-lightbox[open], .detail-viewer[open]) { overflow: hidden; }
 .cull-group-change-list { max-height: 32vh; overflow: auto; font-size: 13px; }
 .cull-group-change-list ul { padding: 5px 16px 10px; overflow-wrap: anywhere; }
 .cull-correction-list label { overflow-wrap: anywhere; }
+
+.cull-dialog .trash-summary {
+  display: grid; gap: 6px; padding: 16px; margin-bottom: 16px;
+  background: var(--tint); border-radius: 12px; font-size: 14px;
+}
+.trash-summary strong { font-size: 18px; line-height: 1.3; letter-spacing: -.025em; }
+.trash-summary progress { width: 100%; accent-color: var(--accent); }
+.trash-summary[data-tone=attention] { background: var(--flag-weak); color: var(--flag); }
+.cull-dialog [data-result=moved], .trash-summary[data-tone=success] { color: var(--success); }
+.cull-dialog :is([data-result=unconfirmed],[data-result=skipped]) { color: var(--flag); font-weight: 600; }
+.cull-dialog .cull-fields { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.cull-dialog .cull-action-list { max-height: min(36vh, 340px); }
+.cull-dialog .cull-action-list li { padding-block: 11px; gap: 14px; }
+.cull-dialog .cull-action-list img { flex: none; }
+.cull-cloud-item strong { font-size: 14px; }
+.trash-footer { display: flex; justify-content: flex-end; margin-top: 14px; }
+.trash-footer button { min-width: 100px; }

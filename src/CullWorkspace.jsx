@@ -341,11 +341,15 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
     return () => { active = false; };
   }, []);
 
+  const [choosing, setChoosing] = useState(false);
   async function choose() {
+    setChoosing(true);
+    onError('');
     try {
       const { path } = await json('/api/pick', { prompt: 'Choose a folder of photos to cull' });
       if (path) setFolder(path);
     } catch (error) { onError(error.message); }
+    finally { setChoosing(false); }
   }
 
   async function submit(event) {
@@ -354,7 +358,7 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
     const form = new FormData(event.currentTarget);
     const directory = folder.trim().replace(/\/$/, '') || '/';
     const files = String(form.get('files') || '').split('\n').map((line) => line.trim()).filter(Boolean)
-      .map((line) => line.startsWith('/') ? line : `${directory.replace(/\/$/, '')}/${line}`);
+      .map((line) => /^(?:\/|[a-z]:[\\/])/i.test(line) ? line : `${directory.replace(/\/$/, '')}/${line}`);
     const options = { type: source, rankOnly, similarity, aiReview, aiModel: aiReview ? String(form.get('aiModel')).trim() : '' };
     if (source === 'google' && !await checkAccess()) return;
     if (standalone) {
@@ -423,8 +427,8 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
           </> : source === 'local' ? <div className="cull-folder-field">
             <label htmlFor="cull-folder">Folder path</label>
             <div className="cull-inline">
-              <input id="cull-folder" value={folder} onChange={(event) => setFolder(event.target.value)} required placeholder="/Users/…/Photos" />
-              <button type="button" className="btn btn--outline" onClick={choose}>Choose folder</button>
+              <input id="cull-folder" value={folder} onChange={(event) => setFolder(event.target.value)} required placeholder="Choose a folder or paste its path" />
+              <button type="button" className="btn btn--outline" onClick={choose} disabled={choosing}>{choosing ? 'Choosing…' : 'Choose folder'}</button>
             </div>
           </div> : <div className="cull-google-scope">
             {scope === 'year' && <label>Year

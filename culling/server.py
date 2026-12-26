@@ -25,16 +25,85 @@ EXTENSION = "chrome-extension://ijgfobnnkhaahagakelhcipaoaahgcho"
 LOCAL_ORIGINS = {f"http://{host}" for host in LOCAL_HOSTS} | {EXTENSION}
 
 
+def is_wsl():
+    return sys.platform == "linux" and (
+        bool(os.getenv("WSL_DISTRO_NAME") or os.getenv("WSL_INTEROP"))
+        or "microsoft" in os.uname().release.lower()
+    )
+
+
+def local_path(value):
+    """Translate Windows drive paths using the distribution's actual mount settings."""
+    if not isinstance(value, str) or not is_wsl():
+        return value
+    value = value.strip('"')
+    if len(value) < 3 or value[1:3] not in (":\\", ":/"):
+        return value
+    result = subprocess.run(["wslpath", "-u", value], capture_output=True, text=True)
+    path = result.stdout.rstrip("\r\n")
+    if result.returncode or not path.startswith("/"):
+        raise ValueError("Enter a WSL folder path such as /mnt/c/Users/you/Pictures.")
+    return path
+
+
 def pick_folder(prompt):
-    """Native macOS folder picker, shown in front of the browser."""
-    if sys.platform != "darwin":
+    title = str(prompt)[:120]
+    if sys.platform == "darwin":
+        script = """on run argv
+          try
+            tell application (path to frontmost application as text)
+              return POSIX path of (choose folder with prompt (item 1 of argv))
+            end tell
+          on error number -128
+            return ""
+          end try
+        end run"""
+        command = ["osascript", "-e", script, "--", title]
+    elif is_wsl():
+        # Keep all user input out of the PowerShell program.
+        script = """
+        $ErrorActionPreference = 'Stop'
+        [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+        Add-Type -AssemblyName System.Windows.Forms
+        $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dialog.Description = 'Choose a folder for ShutterWinn'
+        $dialog.ShowNewFolderButton = $false
+        $owner = New-Object System.Windows.Forms.Form
+        $owner.TopMost = $true
+        try {
+            if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
+                [Console]::WriteLine($dialog.SelectedPath)
+            }
+        } finally {
+            $dialog.Dispose()
+            $owner.Dispose()
+        }
+        """
+        executable = shutil.which("powershell.exe") or "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+        command = [executable, "-NoProfile", "-NonInteractive", "-STA", "-Command", script]
+    elif (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")) and shutil.which("zenity"):
+        command = ["zenity", "--file-selection", "--directory", "--title", title]
+    elif (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")) and shutil.which("kdialog"):
+        command = ["kdialog", "--title", title, "--getexistingdirectory"]
+    else:
+        raise ValueError("No desktop folder picker available. Paste your folder path in the field.")
+    hint = ("Could not open the Windows picker. Paste a path such as /mnt/c/Users/you/Pictures."
+            if is_wsl() else "Could not open the folder picker. Paste the folder path instead.")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise ValueError(hint) from exc
+    if result.returncode == 1 and command[0] in ("zenity", "kdialog") and not result.stderr.strip():
         return None
-    prompt = prompt.replace('"', "'")[:120]
-    script = ('tell application (path to frontmost application as text)\n'
-              f'  POSIX path of (choose folder with prompt "{prompt}")\n'
-              'end tell')
-    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
-    return r.stdout.strip().rstrip("/") or None
+    if result.returncode:
+        raise ValueError(hint)
+    path = result.stdout.rstrip("\r\n")
+    if not path:
+        return None
+    path = local_path(path)
+    if not Path(path).is_absolute() or not Path(path).is_dir():
+        raise ValueError("This folder is unavailable. Choose a mounted folder or enter its path.")
+    return str(Path(path))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -203,6 +272,10 @@ class Handler(BaseHTTPRequestHandler):
             config = cull_presets.save_settings(body)
             return self.send_json({"preset": config["preset"], "aiReview": config["aiReview"]})
         if parts == ["batches"]:
+            if body.get("type") == "local" and is_wsl():
+                body["folder"] = local_path(body.get("folder"))
+                if body.get("files"):
+                    body["files"] = [local_path(name) for name in body["files"]]
             return self.send_json(cull.create(body), 201)
         if parts == ["library"]:
             return self.send_json(cull_cloud.start(body), 201)

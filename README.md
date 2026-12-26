@@ -12,6 +12,12 @@ Keep the terminal open. Press Ctrl+C to stop, then use the same launcher next ti
 
 **Keep** proposes all other photos in the current group for discard, preserving existing keepers. Use **Undo** to reverse the group decision. Moving files to Trash requires separate review and confirmation.
 
+## Local folders and batch limits
+
+A scan supports up to 500 review items. A matched RAW and JPEG pair counts as one local item. Google Photos and the experimental browser edition accept up to 500 photos per batch.
+
+On Ubuntu under WSL, **Choose folder** opens a Windows folder dialog using Windows PowerShell. If Windows interoperability is disabled, paste the Linux path directly, for example `/mnt/c/Users/you/Pictures`. You can also paste a Windows drive path such as `C:\Users\you\Pictures` when `wslpath` is available. On desktop Linux the picker uses Zenity or KDialog when available. Local Trash remains macOS-only.
+
 ## Google Photos (optional, experimental)
 
 No Google Cloud project, OAuth setup, or `credentials.json` is required. Google Photos works through your signed-in Chrome session and the bundled extension. The integration remains experimental because it relies on undocumented Google Photos web behavior.
