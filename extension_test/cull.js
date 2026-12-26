@@ -425,15 +425,20 @@ async function downloadPickerAsset(asset, cancelled) {
   const signal = AbortSignal.any([cancelled, AbortSignal.timeout(30000)]);
   let response;
   try {
-    response = await fetch(asset.url, {credentials: "omit", signal});
-    if (response.status === 401 || response.status === 403) {
+    // Google can redirect an unauthenticated image request to its sign-in page.
+    const options = {redirect: "manual", signal};
+    response = await fetch(asset.url, {...options, credentials: "omit"});
+    if (response.type === "opaqueredirect" || response.status === 401 || response.status === 403) {
       await response.body?.cancel();
-      response = await fetch(asset.url, {credentials: "include", signal});
+      response = await fetch(asset.url, {...options, credentials: "include"});
+    }
+    if (response.type === "opaqueredirect" || response.status === 401 || response.status === 403) {
+      await response.body?.cancel();
+      return {skipped: "Google Photos did not grant download access. Check that Chrome is signed in to the account that selected the photo, then retry."};
     }
     if (!response.ok || !response.body) return {skipped: `Google Photos download returned HTTP ${response.status}`};
     const mime = response.headers.get("Content-Type") || "";
-    if ((response.redirected && !pickerAssetOrigin(response.url)) ||
-        (mime && !mime.startsWith("image/") && !mime.startsWith("application/octet-stream"))) {
+    if (mime && !mime.startsWith("image/") && !mime.startsWith("application/octet-stream")) {
       await response.body.cancel();
       return {skipped: "Google Photos returned a non-image download"};
     }
