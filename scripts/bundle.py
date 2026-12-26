@@ -1,5 +1,6 @@
 """Build the unpacked extension and its download from one asset list."""
 from pathlib import Path
+from build_stamp import STAMP, digest
 from shutil import copyfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -19,3 +20,4 @@ with ZipFile(download, "w", ZIP_DEFLATED) as archive:
     for name in assets:
         archive.write(plugin / name, Path("shutterwinn-extension") / name)
 copyfile(download, ui / download.name)
+STAMP.write_text(digest())
