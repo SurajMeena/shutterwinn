@@ -35,6 +35,12 @@ With the server running, **ShutterWinn → Open app** in Chrome opens the same b
 
 The extension reads your signed-in Google Photos web session for selection, scoped listing, full-size imports, and Trash. These operations depend on undocumented Google behavior and can stop working. The extension accepts connections only from the local review origins. Never share your working directory or an archive of your whole checkout.
 
+## Review a group
+
+- Click outside **Review settings** or **Options**, or press Escape, to close the panel.
+- After zooming in, click **Reset zoom** to fit every photo in the group and clear any panning. Your selection and keep or trash decisions stay intact.
+- In **Compare fine detail**, use **Reset all** to fit both views, even when zoom is unsynced.
+
 ## Understand Trash results
 
 **Keep** and **Undo** change review decisions only. To move originals, open the Trash review, check the selection and click **Move selected to Trash**. Wait for the results before closing the dialog.
@@ -54,6 +60,8 @@ Moving a Google photo to Trash leaves the local imported copy in `work/`. Local 
 2. To keep existing batches, copy the old `work/` folder into the new installation before starting it. Keep the original photos in place.
 3. Start the new server. In `chrome://extensions`, use **Load unpacked** with the new `extension_test` folder, or **Reload** if you updated the extension in place. Check that the extension version matches the release and refresh the review page.
 
+If you still see **Full library**, check that you launched the server from the new folder, then hard-refresh the page. Choose photos manually or filter by year or date range.
+
 ## Experimental extension-only build
 
 The [standalone extension](STANDALONE.md) runs without a local server. Scans are slower than in the Python edition, and some matches can differ. This separate test build is excluded from the public download.
@@ -61,6 +69,8 @@ The [standalone extension](STANDALONE.md) runs without a local server. Scans are
 ## Development
 
 Source builds also require Node.js 22.12+ and npm. Run `npm ci --include=dev --include=optional` once, `npm run build` to generate the bundled extension interface after a source checkout, and `npm start` after editing the UI. Run `npm test` for UI tests and `npm run release` to build, scan disposable sample images and package the app. See [release notes](DEPLOY.md) and [review workflows](WORKFLOWS.md).
+
+When you run `bash start.sh` from source, the launcher checks whether the interface files have changed and rebuilds the web and extension interfaces when needed. Reload the unpacked extension in Chrome after a rebuild. The release ZIP includes both interfaces and requires no Node.js installation.
 
 The sample uses a [landscape from Unsplash](https://images.unsplash.com/photo-1470770841072-f978cf4d019e). The interface requests DM Sans from Google Fonts. Local scans do not require a Google account.
 
