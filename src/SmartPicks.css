@@ -1,0 +1,45 @@
+.smart-picks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  border: 0;
+  border-block: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.smart-line, .smart-line label { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.smart-line strong { margin-right: 6px; color: var(--ink); }
+.smart-line select { max-width: 100%; background: var(--card); color: var(--ink); padding: 5px; border: 1px solid var(--line); border-radius: 6px; }
+.smart-line input { accent-color: var(--accent); }
+.smart-line input[type=range] { width: 78px; margin-right: 10px; }
+.smart-mode, .smart-strip button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 6px 9px;
+  font: inherit;
+  font-weight: 600;
+}
+.smart-mode:hover, .smart-strip button:hover { border-color: var(--line); color: var(--ink); }
+.smart-picks [aria-pressed=true] { background: var(--tint); color: var(--accent); }
+.smart-strip { display: flex; gap: 6px; overflow-x: auto; padding: 3px; }
+.smart-strip button { padding: 4px; max-width: 100%; overflow: hidden; flex-shrink: 0; text-overflow: ellipsis; white-space: nowrap; }
+.smart-strip button > span:not(.smart-crop) { display: flex; justify-content: center; gap: 3px; margin-bottom: 4px; }
+.smart-strip button[aria-pressed=true] { border-color: var(--accent); }
+.smart-crop { display: block; position: relative; overflow: hidden; width: 70px; aspect-ratio: 1; border-radius: 5px; }
+.smart-crop img { position: absolute; max-width: none; height: auto; }
+.smart-insights { display: grid; gap: 3px; font-size: 12px; color: var(--success); }
+.smart-insights:empty { display: none; }
+.smart-caution { color: #895317; }
+[data-shutterwinn-theme=dark] .smart-caution { color: #edbb79; }
+@media (max-width: 600px) {
+  .smart-mode { min-height: 40px; }
+  .smart-line { gap: 4px; }
+}
+.smart-strip small { display: block; max-width: 110px; font-size: 11px; white-space: normal; line-height: 1.3; margin-inline: auto; }
+.smart-strip button { align-self: start; }

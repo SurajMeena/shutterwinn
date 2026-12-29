@@ -9,6 +9,16 @@ from statistics import mean
 
 
 def measure(image, face_analyzer, technical, composition, cache_type):
+    import cv2
+
+    def detail(box):
+        x, y, right, bottom = box
+        crop = image[y:bottom, x:right]
+        if min(crop.shape[:2]) < 24:
+            return None
+        gray = cv2.cvtColor(cv2.resize(crop, (96, 96), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+        return round(float(cv2.Laplacian(gray, cv2.CV_64F).var()), 2)
+
     height, width = image.shape[:2]
     cache = cache_type(image)
     faces = face_analyzer.analyze_faces(image)
@@ -27,6 +37,8 @@ def measure(image, face_analyzer, technical, composition, cache_type):
         "face_regions": [{
             "box": [round(value / scale, 5) for value, scale in zip(face["bbox"], (width, height, width, height))],
             "eyes_open": face["eyes_open_score"],
+            "smile": face["smile_score"],
+            "detail": detail(face["bbox"]),
         } for face in details],
         "blink": bool(blink) if blink is not None else None,
         "eye_sharpness": faces["eye_sharpness"] if faces["face_count"] else None,

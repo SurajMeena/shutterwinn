@@ -4,6 +4,7 @@ from secrets import token_urlsafe
 from threading import Event
 
 import cull
+import vision_review
 
 PRESETS = {"near-identical", "similar-shots", "same-scene"}
 DEFAULT = "similar-shots"
@@ -30,7 +31,7 @@ def save_settings(body):
 
 def options(body):
     defaults = settings()
-    return {"similarity": preset(body.get("similarity", defaults["preset"])),
+    return {**vision_review.credentials(body), "similarity": preset(body.get("similarity", defaults["preset"])),
             "aiReview": body.get("aiReview", defaults.get("aiReview")) is True,
             "initialTogether": defaults.get("together", []), "keeperRanking": defaults.get("keeperRanking")}
 
@@ -158,6 +159,9 @@ def preview(batch, body):
     current = checked_review(batch, body)
     base = cull.read(batch / "manifest.json")
     cfg = cull.read(batch / "source.json")
+    # Preview always uses the current explicit choice, even on a previous cloud batch.
+    cfg.pop("aiProvider", None)
+    cfg.update(vision_review.credentials(body))
     if cfg.get("rankOnly"):
         raise ValueError("Similarity presets are available for matching batches.")
     # An existing approval remains based on its current keeper decisions until Apply.

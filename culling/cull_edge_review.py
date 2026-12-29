@@ -1,4 +1,4 @@
-"""Review uncertain same-scene candidates with a local model."""
+"""Review uncertain same-scene candidates with optional local or cloud vision."""
 from collections import Counter
 from concurrent.futures import CancelledError
 from functools import lru_cache
@@ -168,7 +168,7 @@ def score_regions(command, folder, count, stop, report):
     return result
 
 
-def ai_groups(edges, kind=AI_GROUP):
+def ai_groups(edges, kind=AI_GROUP, model="The local AI model"):
     # Begin with the strongest evidence. Require a verified link between all photos in a suggested group.
     clusters = []
     for a, b in sorted(edges, key=lambda edge: (-edges[edge], edge)):
@@ -180,24 +180,32 @@ def ai_groups(edges, kind=AI_GROUP):
         if left is not right and all(tuple(sorted((x, y))) in edges for x in left for y in right):
             left.update(right)
             clusters.remove(right)
-    reason = ("The local AI model and overlapping image features suggest the same scene."
+    reason = (f"{model} and overlapping image features suggest the same scene."
               if kind == AI_GROUP else "Overlapping image features suggest the same scene across changes in zoom or framing.")
     return [{"id": stable_id(kind, *sorted(members)), "type": kind, "members": sorted(members), "reason": reason}
             for members in clusters if len(members) > 1]
 
 
 def edge_review(batch, units, groups, cfg, stop, report, *, use_model=True):
+    provider = cfg.get("aiProvider", "local") if use_model else "local"
+    cloud = provider != "local"
+    name = "The local AI model"
+    if cloud:
+        import vision_review
+        name = vision_review.PROVIDERS[provider]
     candidates = shortlist(units, groups)
     if not candidates:
-        return groups, {"status": "complete", "checked": 0, "groups": 0}
+        return groups, {"status": "complete", "provider": provider, "checked": 0, "groups": 0}
     try:
-        command = model_command(cfg.get("aiModel")) if use_model else None
+        command = model_command(cfg.get("aiModel")) if use_model and not cloud else None
         regions = region_matcher(batch / "previews", need_crops=use_model)
         with TemporaryDirectory(prefix=".ai-review-", dir=batch) as temporary:
             folder = Path(temporary)
             qualified = []
             report("ai-screen", done=0, total=len(candidates))
             for done, (left, right, a, b) in enumerate(candidates, 1):
+                if stop is not None and stop.is_set():
+                    raise CancelledError()
                 crops = regions(a, b)
                 if crops:
                     if use_model:
@@ -206,13 +214,22 @@ def edge_review(batch, units, groups, cfg, stop, report, *, use_model=True):
                             crop.save(folder / f"{index}.jpg", "JPEG", quality=90)
                     qualified.append(tuple(sorted((left, right))))
                 report("ai-screen", done=done, total=len(candidates))
-            scores = (score_regions(command, folder, len(qualified), stop, report)
-                      if qualified and use_model else [1] * len(qualified))
+            if cloud and qualified:
+                key = cfg.get("aiKey") or vision_review.take(batch)
+                scores = vision_review.score(provider, key, folder, len(qualified), stop, report)
+            elif qualified and use_model:
+                scores = score_regions(command, folder, len(qualified), stop, report)
+            else:
+                scores = [1] * len(qualified)
         matches = ai_groups({edge: score for edge, score in zip(qualified, scores) if score >= MIN_REGION_SIMILARITY},
-                            AI_GROUP if use_model else SCENE_GROUP)
+                            AI_GROUP if use_model else SCENE_GROUP, name)
     except (ImportError, OSError, RuntimeError, ValueError) as exc:
         message = str(exc) if isinstance(exc, ValueError) else "The same-scene check is unavailable. Standard matches are ready."
         return groups, {"status": "unavailable", "message": message}
     suggested = {key for group in matches for key in group["members"]}
     remaining = [group for group in groups if group["type"] != "Ungrouped" or group["members"][0] not in suggested]
-    return remaining + matches, {"status": "complete", "checked": len(qualified), "groups": len(matches)}
+    status = {"status": "complete", "provider": provider, "checked": len(scores), "groups": len(matches)}
+    if cloud:
+        status["message"] = (f"{name} checked {len(scores)} of {len(qualified)} eligible pairs. "
+                             f"{len(matches)} groups suggested.")
+    return remaining + matches, status

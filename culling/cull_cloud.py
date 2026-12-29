@@ -194,6 +194,8 @@ def finish(batch, body):
         if source["type"] != "library" or progress.get("status") != "receiving":
             raise ValueError("This library import has ended.")
         if body.get("cancel") is True:
+            import vision_review
+            vision_review.take(batch)
             cull.write(batch / "progress.json", {"status": "cancelled"})
         else:
             if not cull.read(batch / "library-media" / "import.json", {}):

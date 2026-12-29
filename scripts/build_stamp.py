@@ -10,7 +10,7 @@ STAMP = UI / ".source-digest"
 def digest():
     inputs = ["index.html", "package.json", "package-lock.json", "vite.config.mjs",
               "pack-extension.sh", "scripts/bundle.py", "scripts/build_stamp.py"]
-    for folder in ("src", "public", "extension_test"):
+    for folder in ("src", "public", "shutterwinn-extension"):
         paths = (ROOT / folder).rglob("*") if folder == "src" else (ROOT / folder).iterdir()
         inputs.extend(str(path.relative_to(ROOT)) for path in paths
                       if path.is_file() and path.suffix in {
@@ -26,5 +26,5 @@ def digest():
 if __name__ == "__main__":
     current = (STAMP.is_file() and STAMP.read_text() == digest()
                and (UI / "shutterwinn-extension.zip").is_file()
-               and (ROOT / "extension_test/review/index.html").is_file())
+               and (ROOT / "shutterwinn-extension/review/index.html").is_file())
     raise SystemExit(0 if current else 1)

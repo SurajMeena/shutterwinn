@@ -1,3 +1,4 @@
+import MatchAI, { useMatchAI } from './MatchAI';
 import { useEffect, useRef, useState } from 'react';
 import { cullEndpoint, json, primary } from './cullApi';
 
@@ -19,7 +20,7 @@ export default function SimilarityReview({ mode, batch, units, version, initial,
   const dialog = useRef(null);
   const active = useRef(false);
   const [selected, setSelected] = useState(initial);
-  const [useAi, setUseAi] = useState(false);
+  const ai = useMatchAI(selected !== 'near-identical');
   const [wanted, setWanted] = useState(photos.slice(0, 32));
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState(null);
@@ -55,18 +56,18 @@ export default function SimilarityReview({ mode, batch, units, version, initial,
     {presets ? <div className="cull-fields">
       <PresetSelect disabled={busy} value={selected} onChange={(value) => { setSelected(value); setPreview(null); }} />
       <p className="cull-field-hint">{PRESETS[selected][1]}</p>
-      {selected !== 'near-identical' && <label className="cull-check"><input type="checkbox" checked={useAi} disabled={busy}
-        onChange={(event) => { setUseAi(event.target.checked); setPreview(null); }} /> Use local AI for uncertain matches</label>}
+      {selected !== 'near-identical' && <MatchAI ai={ai} disabled={busy} onChange={() => setPreview(null)} />}
+      {!ai.cloud && <p className="cull-field-hint">This preview runs on your device. No photo data goes to external servers.</p>}
       <div className="cull-similarity-buttons">
-        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => run(async () => {
+        <button type="button" className="btn btn--primary" disabled={busy || !ai.valid} onClick={() => run(async () => {
           setPreview(null);
-          const result = await json(cullEndpoint(batch, '/similarity-preview'), { version, preset: selected, aiReview: useAi });
+          const result = await json(cullEndpoint(batch, '/similarity-preview'), { version, preset: selected, ...ai.options });
           if (active.current) setPreview(result);
         })}>{busy ? 'Working…' : 'Preview changes'}</button>
-        <button type="button" className="btn btn--outline" disabled={busy} onClick={() => run(async () => {
-          await json('/api/cull/similarity-settings', { preset: selected, aiReview: useAi });
+        {!ai.cloud && <button type="button" className="btn btn--outline" disabled={busy} onClick={() => run(async () => {
+          await json('/api/cull/similarity-settings', { preset: selected, aiReview: ai.provider === 'local' });
           if (active.current) setNotice('Saved as your default for new scans.');
-        })}>Use as my default</button>
+        })}>Use as my default</button>}
       </div>
       {preview && <>
         <p role="status">{preview.added.length} groups added or changed · {preview.removed.length} previous groups changed or removed</p>
@@ -93,6 +94,7 @@ export default function SimilarityReview({ mode, batch, units, version, initial,
           <img crossOrigin="anonymous" src={cullEndpoint(batch, `/preview/${file.id}`)} loading="lazy" alt="" />{file.name}
         </label></li>;
       })}</ul>
+      {!ai.cloud && <p className="cull-field-hint">This preview runs on your device. No photo data goes to external servers.</p>}
       <div className="cull-similarity-buttons">{[['together', 'Group together'], ['separate', 'Keep separate']].map(([action, label]) =>
         <button type="button" key={action} className="btn btn--outline" disabled={busy || !ready} onClick={() => run(async () => {
           const result = await json(cullEndpoint(batch, '/group-photos'), { version, action, photos: wanted });

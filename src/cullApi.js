@@ -1,14 +1,20 @@
 import { browserEndpoint, browserRequest, standalone } from './browserScan';
 
 export const inExtension = globalThis.location?.protocol === 'chrome-extension:';
-const server = inExtension && !standalone ? 'http://127.0.0.1:8765' : '';
+const server = inExtension && !standalone ? 'http://127.0.0.1:8766' : '';
 export const cullEndpoint = (batch, suffix = '') => standalone ? browserEndpoint(batch, suffix) : `${server}/api/cull/${batch}${suffix}`;
 
 export async function request(url, body) {
   if (standalone) return Response.json(await browserRequest(url, body));
   const endpoint = url.startsWith('/api/') ? server + url : url;
+  const headers = { 'Content-Type': 'application/json' };
+  if (body && 'aiKey' in body) {
+    const { aiKey, ...payload } = body;
+    body = payload;
+    if (aiKey) headers['ShutterWinn-AI-Key'] = aiKey;
+  }
   const response = await fetch(endpoint, body === undefined ? undefined : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', headers, body: JSON.stringify(body),
   }).catch((error) => {
     if (inExtension) throw new Error('Cannot reach ShutterWinn. Run bash start.sh in the ShutterWinn folder, then reload this tab.');
     throw error;
@@ -212,6 +218,8 @@ export async function startLibraryImport(options, extensionId, callbacks) {
     similarity: options.similarity,
     aiReview: options.aiReview,
     aiModel: options.aiModel,
+    aiProvider: options.aiProvider,
+    aiKey: options.aiKey,
     scope,
     limit,
     ...(scope === 'year' && { year: options.year }),

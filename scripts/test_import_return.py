@@ -14,7 +14,7 @@ def intercept(route):
     url = route.request.url
     if url == 'https://photos.google.com/':
         route.fulfill(content_type='text/html', body=fixture)
-    elif url == 'http://127.0.0.1:8765/review/':
+    elif url == 'http://127.0.0.1:8766/review/':
         route.fulfill(content_type='text/html', body='<title>Review</title>')
     else:
         route.abort()
@@ -40,7 +40,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     extension_id = worker.url.split('/')[2]
     photos = ctx.new_page()
     photos.goto('https://photos.google.com/')
-    for address in ['http://127.0.0.1:8765/review/', worker.url.replace('background.js', 'review/index.html')]:
+    for address in ['http://127.0.0.1:8766/review/', worker.url.replace('background.js', 'review/index.html')]:
         review = ctx.new_page()
         review.goto(address)
         review.evaluate("""id => {

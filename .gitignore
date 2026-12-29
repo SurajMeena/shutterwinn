@@ -6,7 +6,7 @@ __pycache__/
 work/
 dist/
 build-culling/
-extension_test/review/
+shutterwinn-extension/review/
 public/*.zip
 .env*
 *.pem

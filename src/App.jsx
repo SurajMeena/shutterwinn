@@ -114,6 +114,9 @@ export default function App() {
     {help && <section className="main about" aria-label="How it works">
       <h1 className="section__title">How it works</h1>
       <p><a href="https://github.com/SurajMeena/shutterwinn" target="_blank" rel="noreferrer">Source code · AGPLv3</a></p>
+      <h2>Where your photos go</h2>
+      <p>Local folder scans run on your device. ShutterWinn keeps previews and review decisions here. Google Photos imports and Google Trash actions connect to Google.</p>
+      {!standalone && <p>The local server runs on your computer. Local AI and Best of me work on your device. ShutterWinn only sends images to an AI provider when you choose OpenAI or Claude, enter its API key and start a scan or similarity preview. Each check can send up to 12 pairs of cropped previews, which may include faces. ShutterWinn keeps your key in memory only.</p>}
       <h2>Choose a source</h2>
       {standalone ? <p>Choose JPEG or PNG files, a folder, or recent photos from your signed-in Google Photos library. This experimental edition scans more slowly than the Python edition. It stores copies and review decisions in this Chrome profile. Use Forget batch to clear them. Face scoring, AI, RAW and Trash require the desktop edition.</p> : <>
       <p>Use a local folder or select photos in Google Photos. For Google Photos, open Chrome and sign in to Google Photos and select Google Photos in ShutterWinn. Follow the setup guide if the extension is missing.</p>

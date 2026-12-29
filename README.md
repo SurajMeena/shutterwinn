@@ -8,11 +8,15 @@ The [release ZIP](https://github.com/SurajMeena/shutterwinn/releases/latest/down
 
 1. Install [Python 3.12+](https://www.python.org/downloads/) with venv support on macOS, Linux or Ubuntu under WSL. Extract `shutterwinn.zip` and open the folder containing `start.sh`.
 2. On macOS, double-click **ShutterWinn.command**. On Linux or Ubuntu under WSL, or if Finder blocks the launcher, open a terminal in the extracted folder and run `bash start.sh`.
-3. The first run downloads the required packages into a private environment and opens [ShutterWinn](http://127.0.0.1:8765/review/). Choose a folder of sample photos to start. Local review needs no Chrome extension or Google account.
+3. The first run downloads the required packages into a private environment and opens [ShutterWinn](http://127.0.0.1:8766/review/). Choose a folder of sample photos to start. Local review needs no Chrome extension or Google account.
 
 Keep the terminal open. Press Ctrl+C to stop, then use the same launcher next time. Set `SHUTTERWINN_OPEN=0` to skip opening the browser. Saved reviews and imports live in `work/`. Back up that folder before updating.
 
 **Keep** proposes all other photos in the current group for discard, preserving existing keepers. Use **Undo** to reverse the group decision. Moving files to Trash requires separate review and confirmation.
+
+**Local by default.** When you scan a local folder with Off or Local AI, ShutterWinn processes photos on your computer and sends no scan data to external servers. The local server runs on your own computer. Google Photos imports and Google Trash actions communicate with Google.
+
+**Uncertain matches** in Scan options can use Local AI, Claude or OpenAI. To send previews to OpenAI or Claude, you must select that provider, supply its API key and start a scan or preview. Cloud checks send up to 12 pairs of cropped previews to the selected provider and may incur API charges. See [AI settings and privacy](WORKFLOWS.md#optional-model-and-raw-support).
 
 ## Local folders and batch limits
 
@@ -24,7 +28,7 @@ On Ubuntu under WSL, **Choose folder** opens a Windows folder dialog using Windo
 
 No Google Cloud project, OAuth setup, or `credentials.json` is required. Google Photos works through your signed-in Chrome session and the bundled extension. The integration remains experimental because it relies on undocumented Google Photos web behavior.
 
-1. Open the local site in Chrome and select **Google Photos**. If ShutterWinn detects no extension, the setup guide appears. Copy `chrome://extensions` into a new tab, enable **Developer mode**, choose **Load unpacked** and select the extracted `extension_test` folder. If you downloaded the extension separately, extract it and select the folder containing `manifest.json`.
+1. Open the local site in Chrome and select **Google Photos**. If ShutterWinn detects no extension, the setup guide appears. Copy `chrome://extensions` into a new tab, enable **Developer mode**, choose **Load unpacked** and select the extracted `shutterwinn-extension` folder. If you downloaded the extension separately, extract it and select the folder containing `manifest.json`.
 2. Return to ShutterWinn. It checks the connection automatically. If needed, click **Check connection** or reload the page. Sign in to Google Photos in the same Chrome profile and click **Enable Google Photos access** when prompted. Chrome asks for library and full-size download access before you select photos.
 3. Click **Select photos in Google Photos**. Check photos in your timeline, an album, or search, then click **Import** on the floating ShutterWinn bar. Chrome returns to the original tab. You can also scan by date instead of selecting individual photos.
    - **By year** — scans up to 500 photos from a chosen year.
@@ -58,7 +62,7 @@ Moving a Google photo to Trash leaves the local imported copy in `work/`. Local 
 
 1. Stop the server with Ctrl+C and back up `work/`. Extract the new release to a separate folder.
 2. To keep existing batches, copy the old `work/` folder into the new installation before starting it. Keep the original photos in place.
-3. Start the new server. In `chrome://extensions`, use **Load unpacked** with the new `extension_test` folder, or **Reload** if you updated the extension in place. Check that the extension version matches the release and refresh the review page.
+3. Start the new server. In `chrome://extensions`, use **Load unpacked** with the new `shutterwinn-extension` folder, or **Reload** if you updated the extension in place. Check that the extension version matches the release and refresh the review page.
 
 If you still see **Full library**, check that you launched the server from the new folder, then hard-refresh the page. Choose photos manually or filter by year or date range.
 
@@ -72,7 +76,7 @@ Source builds also require Node.js 22.12+ and npm. Run `npm ci --include=dev --i
 
 When you run `bash start.sh` from source, the launcher checks whether the interface files have changed and rebuilds the web and extension interfaces when needed. Reload the unpacked extension in Chrome after a rebuild. The release ZIP includes both interfaces and requires no Node.js installation.
 
-The sample uses a [landscape from Unsplash](https://images.unsplash.com/photo-1470770841072-f978cf4d019e). The interface requests DM Sans from Google Fonts. Local scans do not require a Google account.
+The sample uses a [landscape from Unsplash](https://images.unsplash.com/photo-1470770841072-f978cf4d019e). The sample and interface assets load from your device. Local scans do not require a Google account.
 
 ## License
 

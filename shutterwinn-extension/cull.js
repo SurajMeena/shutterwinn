@@ -1,4 +1,4 @@
-const SORTER_ORIGINS = new Set(["http://127.0.0.1:8765", "http://localhost:8765"]);
+const SORTER_ORIGINS = new Set(["http://127.0.0.1:8766", "http://localhost:8766"]);
 const LIBRARY_PORT = "shutterwinn-library";
 const PHOTOS_ORIGIN = "https://photos.google.com";
 const PHOTOS_PERMISSION = {origins: [PHOTOS_ORIGIN + "/*"]};

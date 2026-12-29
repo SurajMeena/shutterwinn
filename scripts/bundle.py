@@ -6,7 +6,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 base = Path(__file__).resolve().parents[1]
 ui = base / "build-culling"
-plugin = base / "extension_test"
+plugin = base / "shutterwinn-extension"
 download = base / "public/shutterwinn-extension.zip"
 assets = ["manifest.json", "background.js", "cull.js", "photos-api.js", "picker-capture.js",
           "popup.html", "popup.css", "popup.js", "logo.png"]

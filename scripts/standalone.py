@@ -49,8 +49,6 @@ manifest['host_permissions'].remove('http://127.0.0.1/*')
 manifest['permissions'].remove('webRequest')
 (out / 'manifest.json').write_text(json.dumps(manifest, indent=2))
 (out / 'background.js').write_text('importScripts("photos-api.js","cull.js");\n')
-html = out / 'review/index.html'
-html.write_text('\n'.join(line for line in html.read_text().splitlines() if 'fonts.g' not in line))
 runtime = out / 'engine'
 runtime.mkdir(exist_ok=True)
 archive = asset(f'https://registry.npmjs.org/pyodide/-/pyodide-{version}.tgz',

@@ -89,7 +89,18 @@ def test_portrait_rank_still_promotes_open_eyes():
     assert "openEyes" in evidence["signals"]
 
 
+def test_person_matches():
+    from cull import match_indices
+    a, b = np.eye(2)
+    assert match_indices([a, b], {0: b, 1: a}) == [1, 0]
+    assert match_indices([a], {0: b}) == []
+    assert match_indices([a], {0: a, 1: a}) == []
+    assert match_indices([a, b], {0: a}) == []
+    assert match_indices([a, b], {0: (a + b) / np.sqrt(2)}) == []
+
+
 if __name__ == "__main__":
+    test_person_matches()
     test_sharp_beats_blur()
     test_clean_beats_noisy_blur()
     test_full_res_beats_downscaled()

@@ -85,6 +85,7 @@ test('collapsed scan options still apply when starting a local batch', async () 
     expect(sample).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Google Photos' }));
     expect(await screen.findByText('Select photos in Google Photos')).toBeVisible();
+    expect(screen.getByText(/Imports connect to Google Photos/)).toBeVisible();
     expect(screen.queryByText(/full library/i)).toBeNull();
     fireEvent.click(screen.getByText('By year'));
     expect(screen.getByLabelText('Year')).toBeVisible();
@@ -101,7 +102,7 @@ test('collapsed scan options still apply when starting a local batch', async () 
     fireEvent.click(scanOptions);
     expect(screen.getByLabelText('Specific files')).not.toBeVisible();
     fireEvent.change(screen.getByLabelText('Scan mode'), { target: { value: 'quality' } });
-    expect(screen.queryByLabelText('Local AI for uncertain matches')).toBeNull();
+    expect(screen.queryByLabelText('Uncertain matches')).toBeNull();
     fireEvent.change(screen.getByLabelText('Scan mode'), { target: { value: 'same-scene' } });
     fireEvent.click(screen.getByText('Advanced'));
     expect(screen.getByLabelText('Specific files')).toBeVisible();
@@ -323,4 +324,42 @@ test('ask before selection, handle denial and recheck access before creating a b
   fireEvent.click(screen.getByText('Select photos in Google Photos'));
   expect(await screen.findByText('Enable Google Photos access')).toBeVisible();
   expect(fetch.mock.calls.some(([url]) => url === '/api/cull/library')).toBe(false);
+});
+
+test('cloud matching is opt-in and keys are cleared on provider changes and excluded from batch JSON', async () => {
+  window.history.replaceState(null, '', '/review/');
+  const fetch = vi.fn(async (url, options) => ({ ok: true, json: async () => options
+    ? { id: 'c'.repeat(32) } : url.endsWith('/similarity-settings') ? { preset: 'similar-shots', aiReview: false }
+      : url.endsWith('/batches') ? [] : { status: 'cancelled' } }));
+  vi.stubGlobal('fetch', fetch);
+  try {
+    render(<App />);
+    fireEvent.click(await screen.findByText('Scan options'));
+    fireEvent.change(screen.getByLabelText('Folder path'), { target: { value: '/Photos' } });
+    const select = screen.getByLabelText('Uncertain matches');
+    expect(select).toHaveValue('off');
+    expect(screen.getByText(/No scan data goes to external servers/)).toBeVisible();
+    fireEvent.change(select, { target: { value: 'local' } });
+    expect(screen.getByText(/Analysis stays on your device/)).toBeVisible();
+    fireEvent.change(select, { target: { value: 'claude' } });
+    expect(screen.queryByText(/No scan data goes to external servers/)).toBeNull();
+    expect(screen.getByText(/sends cropped previews to Claude/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Claude API key'), { target: { value: 'first-secret' } });
+    fireEvent.change(select, { target: { value: 'openai' } });
+    const submit = screen.getByRole('button', { name: 'Analyze photos' });
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByText('Scan options'));
+    expect(screen.getByText(/sends cropped previews to OpenAI/)).toBeVisible();
+    fireEvent.click(screen.getByText('Scan options'));
+    expect(screen.getByText(/12 pairs per check/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText('OpenAI API key'), { target: { value: 'test-secret' } });
+    fireEvent.click(submit);
+    await screen.findByText('Batch cancelled');
+    const [, request] = fetch.mock.calls.find(([, options]) => options?.method === 'POST');
+    expect(request.headers['ShutterWinn-AI-Key']).toBe('test-secret');
+    expect(request.body).not.toContain('secret');
+    expect(JSON.parse(request.body)).toMatchObject({ aiProvider: 'openai', aiReview: true });
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
 });

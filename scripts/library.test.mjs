@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const worker = readFileSync(new URL('../extension_test/cull.js', import.meta.url), 'utf8');
+const worker = readFileSync(new URL('../shutterwinn-extension/cull.js', import.meta.url), 'utf8');
 function library(runInLibrary) {
   const event = { addListener() {} };
   const runtime = { onMessage: event, onConnect: event, onConnectExternal: event };
@@ -42,7 +42,7 @@ test('do not present an incomplete listing as a finished scan', async () => {
   await assert.rejects(list(ctx, 1), /page limit/);
 });
 
-for (const origin of ['http://127.0.0.1:8765', 'chrome-extension://abc']) {
+for (const origin of ['http://127.0.0.1:8766', 'chrome-extension://abc']) {
   test(`return to the originating tab and its current window for ${origin}`, async () => {
     const ctx = library();
     const calls = [];
@@ -67,9 +67,9 @@ test('do not activate a closed or navigated tab', async () => {
     get: async () => ({url: 'https://example.com/review/'}),
     update: async () => { activated = true; },
   };
-  assert.equal(await ctx.returnToReview(2, 'http://localhost:8765'), false);
+  assert.equal(await ctx.returnToReview(2, 'http://localhost:8766'), false);
   ctx.chrome.tabs.get = async () => { throw new Error('closed'); };
-  assert.equal(await ctx.returnToReview(2, 'http://localhost:8765'), false);
+  assert.equal(await ctx.returnToReview(2, 'http://localhost:8766'), false);
   assert.equal(activated, false);
 });
 

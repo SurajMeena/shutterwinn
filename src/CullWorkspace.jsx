@@ -3,6 +3,9 @@ import { standalone, forgetReview, scanInBrowser, releaseImages } from './browse
 import { recentPhotos } from './cullApi';
 import KeeperSample from './KeeperSample';
 import { useEffect, useRef, useState } from 'react';
+import MatchAI, { ScanPrivacy, useMatchAI } from './MatchAI';
+import SmartPicks, { useSmartPicks } from './SmartPicks';
+import { pickReason } from './pickRanking';
 import PhotoCard from './PhotoCard';
 import CullActions from './CullActions';
 import CompareViewer from './CompareViewer';
@@ -221,7 +224,7 @@ const scanStages = {
   rank: ['compare', 'Sorting photos by quality', 'Ordering the set by estimated detail and resolution.'],
   group: ['prepare', 'Building review groups', 'Putting exact matches, similar photos, and possible matches into groups.'],
   'ai-screen': ['prepare', 'Checking doubtful matches', 'Looking for overlapping parts of the same scene in photos the first pass left ungrouped.', 'candidate pairs checked'],
-  'ai-model': ['prepare', 'Comparing uncertain matches with AI', 'The local model compares the overlapping regions and suggests groups for you to verify.', 'candidate pairs scored'],
+  'ai-model': ['prepare', 'Comparing uncertain matches with AI', 'The selected model compares overlapping regions and suggests groups for you to verify.', 'candidate pairs scored'],
   faces: ['prepare', 'Checking faces and quality', 'Loading the local face and quality models.', 'photos checked'],
   suggest: ['prepare', 'Ranking keeper candidates', 'Using the available quality measurements to order photos for review.', 'groups ranked'],
   review: ['prepare', 'Saving your review', 'Saving the review groups and keeper suggestions.'],
@@ -321,21 +324,22 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
   const [toDate, setToDate] = useState(() => localDateInput(new Date()));
   const [folder, setFolder] = useState('');
   const [rankOnly, setRankOnly] = useState(false);
-  const [useAi, setUseAi] = useState(false);
   const [similarity, setSimilarity] = useState(duplicates ? 'near-identical' : 'similar-shots');
   const adjusted = useRef(duplicates);
   const [chosen, setChosen] = useState([]);
   const fileInput = useRef(null);
   const folderInput = useRef(null);
   const showAi = !standalone && !rankOnly && similarity !== 'near-identical';
-  const aiReview = showAi && useAi;
+  const ai = useMatchAI(showAi);
+  const aiReview = ai.options.aiReview;
+  const localAI = ai.provider === 'local';
 
   useEffect(() => {
     let active = true;
     json('/api/cull/similarity-settings').then((settings) => {
       if (active && !adjusted.current && PRESETS[settings.preset]) {
         setSimilarity(settings.preset);
-        setUseAi(settings.aiReview === true);
+        ai.choose(settings.aiReview === true ? 'local' : 'off');
       }
     }).catch(() => {});
     return () => { active = false; };
@@ -354,12 +358,12 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
 
   async function submit(event) {
     event.preventDefault();
-    if (needsSetup) return;
+    if (needsSetup || !ai.valid) return;
     const form = new FormData(event.currentTarget);
     const directory = folder.trim().replace(/\/$/, '') || '/';
     const files = String(form.get('files') || '').split('\n').map((line) => line.trim()).filter(Boolean)
       .map((line) => /^(?:\/|[a-z]:[\\/])/i.test(line) ? line : `${directory.replace(/\/$/, '')}/${line}`);
-    const options = { type: source, rankOnly, similarity, aiReview, aiModel: aiReview ? String(form.get('aiModel')).trim() : '' };
+    const options = { type: source, rankOnly, similarity, ...ai.options, aiModel: localAI ? String(form.get('aiModel')).trim() : '' };
     if (source === 'google' && !await checkAccess()) return;
     if (standalone) {
       const files = chosen.filter(file => form.has('recursive') || file.webkitRelativePath.split('/').length <= 2);
@@ -407,6 +411,7 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
               Google Photos
             </button>
           </div>
+          <ScanPrivacy ai={ai} source={source} standalone={standalone} />
           {source === 'local' && connection === 'missing' && <ExtensionHint onSetup={() => setSource('google')} />}
           {needsSetup ? <ImportAccess connection={connection} check={checkAccess} /> : standalone ? <>
             {source === 'local' ? <div>
@@ -451,7 +456,7 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
         <details className="cull-setup-options">
           <summary>
             <CullIcon name="chevron" />
-            <span>Scan options <small>{rankOnly ? 'Sort by quality' : PRESETS[similarity][0]}{aiReview && ' · Local AI'}</small></span>
+            <span>Scan options <small>{rankOnly ? 'Sort by quality' : PRESETS[similarity][0]}{aiReview && ' · ' + ai.label}</small></span>
           </summary>
           <div className="cull-setup-settings">
             <label className="scan-mode">Scan mode
@@ -466,21 +471,18 @@ function BatchSetup({ extensionId, duplicates, batches, busy, onCreate, onOpen, 
                 <option value="quality">Sort by quality</option>
               </select>
             </label>
-            {showAi && <label className="cull-check">Local AI for uncertain matches
-              <input type="checkbox" checked={useAi}
-                onChange={(event) => { adjusted.current = true; setUseAi(event.target.checked); }} />
-            </label>}
+            {showAi && <MatchAI ai={ai} disabled={busy} onChange={() => { adjusted.current = true; }} />}
             {source === 'local' && <label className="cull-check">Include subfolders
               <input type="checkbox" name="recursive" defaultChecked />
             </label>}
-            {!standalone && (aiReview || source === 'local') && <details className="scan-advanced">
+            {!standalone && (localAI || source === 'local') && <details className="scan-advanced">
               <summary>Advanced <CullIcon name="chevron" /></summary>
-              {aiReview && <label>Local model folder <input name="aiModel" placeholder="Optional DINOv2 checkpoint" /></label>}
+              {localAI && <label>Local model folder <input name="aiModel" placeholder="Optional DINOv2 checkpoint" /></label>}
               {source === 'local' && <label>Specific files <textarea name="files" rows="2" placeholder="One path per line" /></label>}
             </details>}
           </div>
         </details>
-        <button type="submit" className="btn btn--primary" disabled={busy || (standalone && source === 'local' && !chosen.length)}>{busy ? 'Preparing…' : source === 'google' ? (standalone ? 'Import recent photos' : googleSubmitLabel) : 'Analyze photos'}</button>
+        <button type="submit" className="btn btn--primary" disabled={busy || !ai.valid || (standalone && source === 'local' && !chosen.length)}>{busy ? 'Preparing…' : source === 'google' ? (standalone ? 'Import recent photos' : googleSubmitLabel) : 'Analyze photos'}</button>
         {source === 'google' && !standalone && <div className="google-alternatives" role="group" aria-label="Other ways to choose photos">
           {scope !== 'select' && <button type="button" onClick={() => setScope('select')}>Choose manually</button>}
           {scope !== 'year' && <button type="button" onClick={() => setScope('year')}>By year</button>}
@@ -522,7 +524,7 @@ function ReviewSettings({ className, children }) {
   return <details ref={ref} className={className}>{children}</details>;
 }
 
-function ComparePanel({ batch, unit, decision, decisions, keeperReason, single, native, point, onPoint, shift, onShift, onDecision, onChange, canRemove, onRemove, onExpand, browseOnly }) {
+function ComparePanel({ batch, unit, decision, decisions, keeperReason, insight, single, native, point, onPoint, shift, onShift, onDecision, onChange, canRemove, onRemove, onExpand, browseOnly }) {
   const [member, setMember] = useState(unit.primary);
   const file = unit.files.find((item) => item.id === member) || primary(unit);
   const preview = cullEndpoint(batch, `/preview/${file.id}`);
@@ -646,6 +648,10 @@ function ComparePanel({ batch, unit, decision, decisions, keeperReason, single, 
           <summary><CullIcon name="info" />Suggested keeper</summary>
           <p>{keeperReason}</p>
         </details>}
+        {insight && file.id === unit.primary && <div className="smart-insights">
+          {insight.good.slice(0, 2).map(text => <span key={text}>✓ {text}</span>)}
+          {insight.caution.slice(0, 2).map(text => <span className="smart-caution" key={text}>{text}</span>)}
+        </div>}
         <div className="cull-card-actions" role="group" aria-label={`Actions for ${file.name}`}>
           {!browseOnly && Object.entries(CHOICES).map(([value, label]) => (
             <CullIconButton key={value} icon={value} className={`cull-choice--${value}`}
@@ -788,6 +794,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
     if (id) url.searchParams.set('batch', id);
     else url.searchParams.delete('batch');
     window.history.replaceState(null, '', url);
+    smart.clear();
     setResult(null);
     setDetailPanes(null);
     setEnlarged(null);
@@ -896,18 +903,23 @@ export default function CullWorkspace({ extensionId, duplicates }) {
     }[reviewFilter] ?? true;
   });
   const group = shown.find((item) => item.id === groupId) || shown[0];
-  const compared = group ? (selected || group.members.slice(0, 2)).filter((id) => group.members.includes(id)) : [];
-  const picked = compared.length ? compared : group?.members.slice(0, 2) || [];
+  const smart = useSmartPicks(batch, group, (group?.members || []).map(id => ({
+    id, file: primary(units.get(id)), decision: decisions.choices[id],
+  })), () => { setSelected(null); resetZoom(); });
+  const groupPhotos = smart.rows;
+  const ranked = groupPhotos.map(row => row.id);
+  const byPhoto = new Map(groupPhotos.map(row => [row.id, row]));
+  const personalized = smart.mode !== 'balanced';
+  const compared = (selected || []).filter(id => byPhoto.has(id));
+  const picked = compared.length ? compared : ranked.slice(0, 2);
   const pickedIds = new Set(picked);
   const showingAll = picked.length === group?.members.length;
   const canExportPacket = picked.length <= MAX_PACKET_FRAMES;
-  const groupPhotos = (group?.members || []).map((id) => ({
-    id, file: primary(units.get(id)), decision: decisions.choices[id],
-  }));
   const fullscreenPhotos = enlarged && groupPhotos.map(({ id, file }) => id === enlarged.unit ? enlarged.file : file);
   const fullscreenIndex = enlarged && groupPhotos.findIndex(({ id }) => id === enlarged.unit);
   const current = group ? group.members.filter((id) => decisions.choices[id] === 'keep') : [];
-  const available = (group?.members || []).filter((id) => !decisions.choices[id] || decisions.choices[id] === 'undecided');
+  const available = ranked.filter(id => (!personalized || byPhoto.get(id).eligible)
+    && (!decisions.choices[id] || decisions.choices[id] === 'undecided'));
   const count = decisions?.counts[group?.id] || decisions?.defaultCount || 1;
   const remainingSlots = Math.max(0, count - current.length);
   const suggested = new Set(group && group.members.length > 1 && group.type !== 'Needs review' && !NO_AUTO_SUGGESTION.has(group.type)
@@ -917,6 +929,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
 
   function keeperReason(id) {
     if (!suggested.has(id)) return '';
+    if (personalized) return pickReason(byPhoto.get(id), byPhoto.get(available[remainingSlots]), smart.mode);
     const evidence = group.keeperEvidence;
     if (evidence?.winner === id && Array.isArray(evidence.signals)) {
       const reference = units.get(evidence.relativeTo);
@@ -1159,9 +1172,9 @@ export default function CullWorkspace({ extensionId, duplicates }) {
           </details>}
         </aside>
         <section aria-label="Photo review">
-          {manifest.aiReview?.status === 'unavailable' && <p className="cull-ai-note" role="status">{manifest.aiReview.message}</p>}
-          {manifest.aiReview?.status === 'complete' && !manifest.aiReview.groups &&
-            <p className="cull-ai-note" role="status">The local AI check found no additional groups.</p>}
+          {manifest.aiReview?.message && <p className="cull-ai-note" role="status">{manifest.aiReview.message}</p>}
+          {manifest.aiReview?.status === 'complete' && !manifest.aiReview.message && !manifest.aiReview.groups &&
+            <p className="cull-ai-note" role="status">No additional groups found in the AI check.</p>}
           {!group ? <div className="empty cull-empty">
             <h2 className="empty__title">{filter === 'review' && reviewFilter === 'all' ? 'No matching groups' : 'No photos match these filters'}</h2>
             {reviewFilter !== 'all' && <p className="empty__sub">
@@ -1218,11 +1231,12 @@ export default function CullWorkspace({ extensionId, duplicates }) {
             </header>
             {NO_AUTO_SUGGESTION.has(group.type) && <p className="cull-ai-note">{group.reason} Keep marks other photos in this group for discard unless you already kept them.</p>}
             {group.type === 'Ungrouped' && <p className="cull-ai-note">No matching photo. No review needed.</p>}
+            <SmartPicks batch={batch} group={group} picks={smart} openPhoto={openFullscreen} busy={busy} />
             {group.members.length > 2 && <div className="cull-group-photos">
               <div className="cull-filmstrip-heading">
                 <div className="cull-filmstrip-tools">
                   <p>{picked.length} of {group.members.length} in view</p>
-                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelected(showingAll ? null : group.members)}>
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelected(showingAll ? null : ranked)}>
                     {showingAll ? 'Show first two' : 'Select all'}
                   </button>
                 </div>
@@ -1237,6 +1251,7 @@ export default function CullWorkspace({ extensionId, duplicates }) {
             <fieldset className={`cull-compare${group.members.length === 1 ? ' cull-compare--single' : ''}`} aria-label="Review photos" disabled={busy}>
               {picked.map((id) => <ComparePanel key={id} batch={batch} unit={units.get(id)}
                 decisions={decisions} decision={decisions.choices[id] || 'undecided'} keeperReason={keeperReason(id)}
+                insight={smart.enabled && (smart.mode !== 'me' || smart.result?.matches) ? byPhoto.get(id) : null}
                 single={group.members.length === 1} browseOnly={group.type === 'Ungrouped'} native={view === 'native'} point={points[id] || [.5, .5]} onPoint={(point) => setPoint(id, point)}
                 shift={pan && (linked || pan.id === id) ? pan.shift : null} onShift={(shift) => setPan(shift ? { id, shift } : null)}
                 onDecision={decide} onChange={save} onExpand={(file, trigger) => openFullscreen(id, file, trigger)}

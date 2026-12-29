@@ -16,7 +16,7 @@ import cull_presets
 import cull_trash
 import cull_cloud
 
-PORT = int(os.environ.get("PORT", 8765))
+PORT = int(os.environ.get("PORT", 8766))
 ROOT = Path(__file__).resolve().parents[1]
 UI = ROOT / "build-culling"
 CLASSIC = ROOT / "classic"
@@ -113,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         self.send_response(204)
         self.send_header("Access-Control-Allow-Methods", "GET, POST")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, ShutterWinn-Media")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, ShutterWinn-Media, ShutterWinn-AI-Key")
         self.end_headers()
 
     def end_headers(self):
@@ -195,6 +195,10 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError("Expected a JSON object.")
             if path.startswith("/api/cull/"):
+                if action in {"batches", "library", "library-picker", "picker", "similarity-preview"}:
+                    body.pop("aiKey", None)
+                    if "ShutterWinn-AI-Key" in self.headers:
+                        body["aiKey"] = self.headers["ShutterWinn-AI-Key"]
                 return self.post_cull(path, body)
             if path == "/api/pick":
                 return self.send_json({"path": pick_folder(body.get("prompt") or "Choose a folder of photos")})
@@ -294,6 +298,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(cull_cloud.finish(batch, body), 202)
         if parts[1] == "picker-import":
             return self.send_json(cull_picker_bridge.finish(batch), 202)
+        if parts[1] == "match-faces":
+            return self.send_json(cull.match_faces(batch, body))
         if parts[1] == "decisions":
             return self.send_json(cull.update(batch, body))
         grouping_actions = {"similarity-preview": cull_presets.preview, "apply-similarity": cull_presets.apply_preview,

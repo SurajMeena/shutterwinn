@@ -444,6 +444,77 @@ def grouped(units, rank_only, previews=None, report=None, *, similarity="similar
 
 
 
+def match_indices(references, candidates):
+    """SFace unit vectors. Reject uncertain or competing matches for each person."""
+    matched = []
+    for ref in references:
+        scores = sorted(((float(ref @ vector), i) for i, vector in candidates.items()), reverse=True)
+        if not scores or scores[0][0] < .48 or (len(scores) > 1 and scores[0][0] - scores[1][0] < .08):
+            return []
+        matched.append(scores[0][1])
+    return matched if len(set(matched)) == len(matched) else []
+
+
+def match_faces(batch, body):
+    import cv2
+    import numpy as np
+
+    manifest = state(batch)["manifest"]
+    files = {u["id"]: next(f for f in u["files"] if f["id"] == u["primary"]) for u in manifest["units"]}
+    group = next((g for g in manifest["groups"] if g["id"] == body.get("group")), None)
+    source, indices = body.get("source"), body.get("indices")
+    if (not group or source not in files or not isinstance(indices, list) or not indices
+            or any(type(i) is not int or not 0 <= i < len(files[source].get("faces", [])) for i in indices)
+            or len(set(indices)) != len(indices)):
+        raise ValueError("Choose faces from a photo in this batch.")
+    models = Path(os.environ.get("SHUTTERWINN_FACET_DIR", WORK / ".facet")).expanduser() / "pretrained_models"
+    try:
+        detector = cv2.FaceDetectorYN.create(str(models / "face_detection_yunet_2023mar.onnx"), "", (320, 320), .3)
+        recognizer = cv2.FaceRecognizerSF.create(str(models / "face_recognition_sface_2021dec.onnx"), "")
+
+        def vectors(file):
+            faces = file.get("faces")
+            if not faces:
+                return {}
+            image = cv2.imread(str(batch / "previews" / (file["id"] + ".jpg")))
+            if image is None:
+                return {}
+            h, w = image.shape[:2]
+            # Reproduce Facet's YuNet scale and associate by box, never by detection order.
+            scale = min(1., 1280 / max(w, h))
+            small = cv2.resize(image, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
+            detector.setInputSize(small.shape[1::-1])
+            _, rows = detector.detect(small)
+            result = {}
+            if rows is None:
+                return result
+            rows[:, :14] /= scale
+            boxes = rows[:, :4].copy()
+            boxes[:, 2:] += boxes[:, :2]
+            boxes = np.clip(boxes / [w, h, w, h], 0, 1)
+            for i, face in enumerate(faces):
+                box = np.array(face["box"])
+                error = np.abs(boxes - box).max(axis=1)
+                j = error.argmin()
+                if error[j] > max(.003, .1 * min(box[2:] - box[:2])):
+                    continue
+                crop = recognizer.alignCrop(image, rows[j])
+                vector = recognizer.feature(crop).flatten()
+                norm = np.linalg.norm(vector)
+                if norm > 0:
+                    result[i] = vector / norm
+            return result
+
+        known = vectors(files[source])
+        if any(i not in known for i in indices):
+            raise ValueError("Could not verify the selected faces. Try another frame.")
+        refs = [known[i] for i in indices]
+        return {key: indices if key == source else match_indices(refs, vectors(files[key]))
+                for key in group["members"]}
+    except cv2.error as exc:
+        raise ValueError("Face matching requires the local YuNet and SFace models.") from exc
+
+
 def face_observations(batch, units, groups, workers, stop, report):
     checkout = Path(os.environ.get("SHUTTERWINN_FACET_DIR", WORK / ".facet")).expanduser().resolve()
     worker = Path(__file__).with_name("facet_worker.py")
@@ -502,7 +573,7 @@ def face_observations(batch, units, groups, workers, stop, report):
         measures = measurements.get(candidates[file["sha"]], {})
         file["faces"] = measures.get("face_regions", [])
         file["facet"] = {name: value for name, value in measures.items()
-                         if name in {"sharpness", "exposure", "faces", "eyes_open", "eye_sharpness"} and valid_number(value)}
+                         if name in {"sharpness", "exposure", "faces", "eyes_open", "eye_sharpness", "composition", "smile"} and valid_number(value)}
         if type(measures.get("blink")) is bool:
             file["facet"]["blink"] = measures["blink"]
     return True
@@ -542,6 +613,7 @@ def rank_keepers(units, groups, face_status, report, *, profile=None):
 
 
 def analyze(batch, stop):
+    import vision_review
     cfg = read(batch / "source.json")
     state_path = batch / "progress.json"
     previous_stage, last_update = None, 0.0
@@ -630,6 +702,7 @@ def analyze(batch, stop):
     except Exception as exc:
         write(state_path, {"status": "error", "error": str(exc), "issues": read(batch / "issues.json", [])})
     finally:
+        vision_review.take(batch)
         comparison_preview.cache_clear()
         with LOCK:
             ACTIVE.pop(batch.name, None)
@@ -698,6 +771,10 @@ def create(body):
 
 
 def create_batch(source):
+    import vision_review
+    source = source.copy()
+    auth = vision_review.credentials(source)
+    source.pop("aiKey", None)
     model = source.get("aiModel", "")
     if not isinstance(model, str) or len(model) > 4096:
         raise ValueError("Choose a valid local model folder.")
@@ -707,6 +784,8 @@ def create_batch(source):
     for name in ("files", "previews"):
         (batch / name).mkdir(mode=0o700)
     write(batch / "source.json", source)
+    if auth:
+        vision_review.remember(batch, auth["aiKey"])
     return batch
 
 

@@ -13,9 +13,9 @@ files = [
 files += ["culling/" + name for name in (
     "cull.py", "cull_cloud.py", "cull_edge_review.py", "cull_embeddings.py",
     "cull_picker_bridge.py", "cull_presets.py", "cull_trash.py", "cull_trash.swift",
-    "facet_worker.py", "keeper_rank.py", "server.py", "requirements.txt",
+    "vision_review.py", "facet_worker.py", "keeper_rank.py", "server.py", "requirements.txt",
 )]
-files += ["extension_test/" + name for name in (
+files += ["shutterwinn-extension/" + name for name in (
     "manifest.json", "background.js", "cull.js", "photos-api.js", "picker-capture.js",
     "popup.html", "popup.js", "popup.css", "logo.png",
 )]
@@ -25,12 +25,12 @@ files += ["build-culling/" + name for name in (
 )]
 files += [str(path.relative_to(root)) for path in sorted((root / "build-culling/assets").iterdir())
           if path.suffix in {".js", ".css", ".jpg"}]
-files += [name.replace("build-culling/", "extension_test/review/", 1) for name in files
+files += [name.replace("build-culling/", "shutterwinn-extension/review/", 1) for name in files
           if name.startswith("build-culling/") and not name.endswith((".zip", "robots.txt"))]
 # Both public installation paths must ship the same server-backed extension.
 with ZipFile(root / "build-culling/shutterwinn-extension.zip") as extension:
-    expected = {name.replace("extension_test/", "shutterwinn-extension/", 1): root / name
-                for name in files if name.startswith("extension_test/")}
+    expected = {name: root / name
+                for name in files if name.startswith("shutterwinn-extension/")}
     if sorted(entry.filename for entry in extension.infolist() if not entry.is_dir()) != sorted(expected):
         raise ValueError("Unexpected public extension contents")
     for member, source in expected.items():

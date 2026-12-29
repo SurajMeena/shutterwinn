@@ -407,3 +407,16 @@ body:has(.cull-lightbox[open], .detail-viewer[open]) { overflow: hidden; }
 .trash-footer button { min-width: 100px; }
 
 .cull-group-tools { flex-wrap: wrap; justify-content: flex-end; }
+
+/* Keep the full-frame thumbnails aligned with the face strip. */
+.cull-filmstrip .photo__frame { position: relative; overflow: hidden; cursor: pointer; background: var(--line); }
+.cull-filmstrip .photo__img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cull-filmstrip .photo__name { margin: 4px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cull-filmstrip .is-selected .photo__frame { outline: 2px solid var(--accent); }
+.cull-filmstrip .photo__frame:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.cull-filmstrip .check-badge { display: none; }
+.cull-filmstrip .is-selected .check-badge { display: grid; place-items: center; position: absolute; border-radius: 50%; background: #17634e; color: white; }
+.cull-panel-media { position: relative; }
+.match-ai { display: grid; gap: 6px; padding-block: 5px; min-width: 0; }
+.match-ai p { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.match-ai input { width: 100%; min-width: 0; }

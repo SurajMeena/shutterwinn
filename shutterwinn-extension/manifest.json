@@ -10,8 +10,8 @@
   "description": "Review local photos with the ShutterWinn server and optionally import from Google Photos.",
   "externally_connectable": {
     "matches": [
-      "http://127.0.0.1:8765/*",
-      "http://localhost:8765/*"
+      "http://127.0.0.1:8766/*",
+      "http://localhost:8766/*"
     ]
   },
   "host_permissions": [
@@ -36,5 +36,5 @@
     "tabs",
     "webRequest"
   ],
-  "version": "0.4.1"
+  "version": "0.5.0"
 }

@@ -106,7 +106,7 @@ function ExtensionSetup({ retry }) {
           <button type="button" onClick={copyAddress}>{copied ? 'Copied' : 'Copy'}</button>
         </div>
       </li>
-      <li>Turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong> and select <code>extension_test</code> inside your ShutterWinn folder.
+      <li>Turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong> and select <code>shutterwinn-extension</code> inside your ShutterWinn folder.
         <details>
           <summary>Can’t find the folder?</summary>
           <a href={`${import.meta.env.BASE_URL}shutterwinn-extension.zip`} download>Download the extension ZIP</a> and extract it. Select the folder containing <code>manifest.json</code>.
